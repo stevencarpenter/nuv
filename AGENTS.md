@@ -26,9 +26,9 @@ The justfile has shortcuts:
 To test a generated project, run:
 
     d="$(mktemp -d)/smoke" && uv run --frozen nuv new smoke --at "$d" --archetype <archetype>
-    cd "$d" && uv sync --frozen && uv run --frozen pytest && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check
+    cd "$d" && uv sync --frozen; uv run --frozen pytest; uv run --frozen ruff check .; uv run --frozen ruff format --check .; uv run --frozen ty check
 
-`nuv new` fails when the `--at` directory exists, so use a new directory for each run. The smoke-test steps in `.github/workflows/ci.yml` give the exact commands that CI runs for each archetype. These commands need network access to PyPI. With a warm uv cache, one archetype takes a few seconds. The `spark` archetype also needs Java.
+The gates are separated by `;` so that a known failure does not skip the gates after it. `nuv new` fails when the `--at` directory exists, so use a new directory for each run. The smoke-test steps in `.github/workflows/ci.yml` give the exact commands that CI runs for each archetype. These commands need network access to PyPI. With a warm uv cache, one archetype takes a few seconds and `spark` takes about 30 seconds. A cold `spark` sync downloads PySpark and can take minutes. The `spark` archetype also needs Java.
 
 Two generated-project gates already fail on `main`: `ruff format --check` in `spark` and `ty check` in `fastapi`. `.claude/skills/verify-nuv/features/new-archetypes.md` lists them under Gotchas. A change must not add a failure.
 
@@ -38,7 +38,7 @@ Two generated-project gates already fail on `main`: `ruff format --check` in `sp
 - `src/nuv/commands/new.py`: all logic. It holds `ARCHETYPES`, `DEFAULT_PYTHON_VERSIONS`, `run_new()`, `scaffold_files()`, one `_scaffold_<archetype>()` function for each archetype except `script`, and `render_template()`. `scaffold_files()` writes the `script` files itself.
 - `src/nuv/templates/<archetype>/**/*.tpl`: the files that nuv renders into a generated project. `render_template()` uses `templates/shared/` when the archetype has no file of that name.
 - `tests/test_new.py`: the unit tests. They patch `subprocess.run`, so they do not prove that a generated project syncs or passes its gates.
-- `.claude/skills/verify-nuv/`: drives the real `nuv new` CLI and runs the generated project's gates. `.claude/skills/verify-run-new-safety/`: calls `run_new()` with `uv` mocked and checks that no run deletes or changes a path that existed before it. Use them after a change to `src/nuv/` or to packaging. Each `SKILL.md` gives its commands. `verify-nuv` writes evidence to `.artifacts/verify-nuv/`, which is not gitignored. Do not commit it.
+- `.claude/skills/verify-nuv/`: drives the real `nuv new` CLI and runs the generated project's gates. `.claude/skills/verify-run-new-safety/`: calls `run_new()` with `uv` mocked and checks that no run deletes or changes a path that existed before it. Use them after a change to `src/nuv/` or to packaging. Run `verify-run-new-safety` before you edit the code that it covers, to get the starting state, and again after the edit. Each `SKILL.md` gives its commands. `verify-nuv` writes evidence to `.artifacts/verify-nuv/`, which is not gitignored. Do not commit it.
 - `plugins/nuv/skills/util/SKILL.md` and `.claude-plugin/marketplace.json`: the Claude Code plugin that this repo publishes. Update the skill when the `util` layout, commands, or flags change. Run `claude plugin validate .` after you edit a manifest.
 - `src/nuv/templates/util/agents.md.tpl` and `claude.md.tpl` are templates for generated `util` projects. They are not instructions for this repo.
 
