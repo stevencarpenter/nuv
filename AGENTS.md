@@ -1,6 +1,6 @@
 # nuv
 
-nuv is a CLI that scaffolds uv Python projects. `nuv new <name>` renders one archetype (`script`, `spark`, `fastapi`, `polars`, `ds`, or `util`) from templates, runs `uv sync` in the new project, and logs or runs `uv tool install`. Most of the code is a generator, so a change is done only when nuv's own gates pass and the projects that nuv generates pass their gates too. `README.md` describes each archetype and the Claude Code plugin. `docs/architecture.md`, `docs/stack.md`, and `docs/workflow.md` explain the design and the change workflow.
+nuv is a CLI that scaffolds uv Python projects. `nuv new <name>` renders one archetype (`script`, `spark`, `fastapi`, `polars`, `ds`, or `util`) from templates, runs `uv sync` in the new project, and logs or runs `uv tool install`. Most of the code is a generator, so a change is done only when nuv's own gates pass and the projects that nuv generates have no new gate failures. `README.md` describes each archetype and the Claude Code plugin. `docs/architecture.md`, `docs/stack.md`, and `docs/workflow.md` explain the design and the change workflow.
 
 `CLAUDE.md` is a symlink to this file. Edit `AGENTS.md` only. `just check` fails when the symlink is missing or wrong.
 
@@ -30,11 +30,13 @@ To test a generated project, run:
 
 `nuv new` fails when the `--at` directory exists, so use a new directory for each run. The smoke-test steps in `.github/workflows/ci.yml` give the exact commands that CI runs for each archetype. These commands need network access to PyPI. With a warm uv cache, one archetype takes a few seconds. The `spark` archetype also needs Java.
 
+Two generated-project gates already fail on `main`: `ruff format --check` in `spark` and `ty check` in `fastapi`. `.claude/skills/verify-nuv/features/new-archetypes.md` lists them under Gotchas. A change must not add a failure.
+
 ## Layout
 
 - `src/nuv/cli.py`: the click group and the `new` command. It parses options and calls `run_new()`.
 - `src/nuv/commands/new.py`: all logic. It holds `ARCHETYPES`, `DEFAULT_PYTHON_VERSIONS`, `run_new()`, `scaffold_files()`, one `_scaffold_<archetype>()` function for each archetype except `script`, and `render_template()`. `scaffold_files()` writes the `script` files itself.
-- `src/nuv/templates/<archetype>/*.tpl`: the files that nuv renders into a generated project. `render_template()` uses `templates/shared/` when the archetype has no file of that name.
+- `src/nuv/templates/<archetype>/**/*.tpl`: the files that nuv renders into a generated project. `render_template()` uses `templates/shared/` when the archetype has no file of that name.
 - `tests/test_new.py`: the unit tests. They patch `subprocess.run`, so they do not prove that a generated project syncs or passes its gates.
 - `.claude/skills/verify-nuv/`: drives the real `nuv new` CLI and runs the generated project's gates. `.claude/skills/verify-run-new-safety/`: calls `run_new()` with `uv` mocked and checks that no run deletes or changes a path that existed before it. Use them after a change to `src/nuv/` or to packaging. Each `SKILL.md` gives its commands. `verify-nuv` writes evidence to `.artifacts/verify-nuv/`, which is not gitignored. Do not commit it.
 - `plugins/nuv/skills/util/SKILL.md` and `.claude-plugin/marketplace.json`: the Claude Code plugin that this repo publishes. Update the skill when the `util` layout, commands, or flags change. Run `claude plugin validate .` after you edit a manifest.
