@@ -6,6 +6,7 @@ default: check
 all: lint test build
 
 check: lint test
+    test "$(readlink CLAUDE.md)" = AGENTS.md
 
 install:
     cd {{justfile_directory()}} && uv tool install .
