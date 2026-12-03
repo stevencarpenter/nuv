@@ -26,9 +26,10 @@ The justfile has shortcuts:
 To test a generated project, run:
 
     d="$(mktemp -d)/smoke" && uv run --frozen nuv new smoke --at "$d" --archetype <archetype> &&
-      (cd "$d" || exit 1; uv sync --frozen; uv run --frozen pytest; uv run --frozen ruff check .; uv run --frozen ruff format --check .; uv run --frozen ty check)
+      (cd "$d" || exit 1; uv sync --frozen || exit 1; f=0; uv run --frozen pytest || f=1; uv run --frozen ruff check . || f=1;
+       uv run --frozen ruff format --check . || f=1; uv run --frozen ty check || f=1; exit $f)
 
-The gates run only after `nuv new` succeeds, in a subshell inside the new project. They are separated by `;` so that a known failure does not skip the gates after it. `nuv new` fails when the `--at` directory exists, so use a new directory for each run. The smoke-test steps in `.github/workflows/ci.yml` give the exact commands that CI runs for each archetype. These commands need network access to PyPI. With a warm uv cache, one archetype takes a few seconds and `spark` takes about 30 seconds. A cold `spark` sync downloads PySpark and can take minutes. The `spark` archetype also needs Java.
+The gates run only after `nuv new` succeeds, in a subshell inside the new project. Every gate runs, so a known failure does not skip the gates after it. The command exits nonzero if any gate fails. `nuv new` fails when the `--at` directory exists, so use a new directory for each run. The smoke-test steps in `.github/workflows/ci.yml` give the exact commands that CI runs for each archetype. These commands need network access to PyPI. With a warm uv cache, one archetype takes a few seconds and `spark` takes about 30 seconds. A cold `spark` sync downloads PySpark and can take minutes. The `spark` archetype also needs Java.
 
 Two generated-project gates already fail on `main`: `ruff format --check` in `spark` and `ty check` in `fastapi`. `.claude/skills/verify-nuv/features/new-archetypes.md` lists them under Gotchas. A change must not add a failure.
 
