@@ -21,7 +21,7 @@ The justfile has shortcuts:
     just build     # uv build
     just run ...   # uv run nuv ...
 
-`just check` does not run ty, and its lint step fixes files instead of failing. A pass is not proof that the CI gates pass. `just lint` also reformats Python code blocks in Markdown files, for example in `docs/superpowers/plans/`. Revert those changes.
+`just check` does not run ty, and its lint step rewrites files and fails only on errors that ruff cannot fix. A pass is not proof that the CI gates pass. `just lint` also reformats Python code blocks in Markdown files, for example in `docs/superpowers/plans/`. Revert those changes.
 
 To test a generated project, run:
 
@@ -49,7 +49,8 @@ Two generated-project gates already fail on `main`: `ruff format --check` in `sp
 - `src/nuv/` must run on Python 3.11. CI tests 3.11 and 3.14. `.python-version` pins 3.14 for local work only. Template content targets the archetype's version in `DEFAULT_PYTHON_VERSIONS`, not 3.11.
 - Templates render with `str.format()`. Double every literal brace as `{{` and `}}`. The only placeholders are `{name}`, `{module_name}`, `{python_version}`, `{python_version_nodot}`, `{uv_docker_image}`, and `{python_docker_image}`. Ruff and ty do not check `.tpl` files. Scaffold the archetype and run its gates to check the rendered output.
 - Do not add a `.ipynb.tpl` file. `generate_jupyter_notebook()` and `generate_ds_notebook()` build the notebooks in code.
-- After a packaging change or a template file move, build a wheel into a new directory and scaffold every archetype from it: `out=$(mktemp -d) && uv build --wheel --out-dir "$out" && fail=0 && for a in script spark fastapi polars ds util; do uvx --from "$out"/nuv-*.whl nuv new "wc-$a" --at "$out/wc-$a" --archetype "$a" --install none || { echo "FAIL: $a"; fail=1; }; done; [ "$fail" = 0 ]`. It exits nonzero if any archetype fails. This takes about 1 minute and needs PyPI. `nuv --help` reads no template, so it proves nothing about templates.
+- After a packaging change or a template file move, build a wheel into a new directory and scaffold every archetype from it: `out=$(mktemp -d) && uv build --wheel --out-dir "$out" && fail=0 && for a in script spark fastapi polars ds util; do uvx --from "$out"/nuv-*.whl nuv new "wc-$a" --at "$out/wc-$a" --archetype "$a" --install none || { echo "FAIL: $a"; fail=1; }; done; [ "$fail" = 0 ]`. It exits nonzero if any archetype fails. With a warm uv cache, this takes about 1 minute. It needs PyPI. `nuv --help` reads no template, so it proves nothing about templates.
+- `--install editable` and `just install` write to the real uv tool and bin directories. Test `--install editable` only through the `verify-nuv` harness, which points `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR` at scratch. Do not run `just install`.
 - `run_new()` catches `ValueError`, `RuntimeError`, and `OSError`. It then removes the target directory if this run created it and `--keep-on-failure` is off. Any other exception, for example a `KeyError` from an unknown template placeholder, leaves a partial project on disk.
 - To add an archetype, change all of these: a `templates/<archetype>/` directory, `ARCHETYPES` and `DEFAULT_PYTHON_VERSIONS` in `commands/new.py`, a `_scaffold_<archetype>()` function with its own `case` arm in `scaffold_files()`, the `--python-version` help text in `cli.py`, `tests/test_new.py`, a smoke-test step in `.github/workflows/ci.yml`, and a section in `README.md`. Without its own arm, the `case _:` arm sends the archetype to `_scaffold_fastapi()`.
 - The `fastapi` Dockerfile uses digest-pinned images. A new Python version needs entries in both `UV_DOCKER_IMAGES` and `PYTHON_DOCKER_IMAGES`. Without them, the Dockerfile gets an unpinned tag.
