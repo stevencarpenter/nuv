@@ -1,5 +1,8 @@
+import shutil
 import sys
+from pathlib import Path
 
+import anyio
 import pytest
 from mcp import StdioServerParameters
 from mcp.client import Client
@@ -30,10 +33,13 @@ async def test_greet_rejects_an_empty_name() -> None:
 
 
 @pytest.mark.anyio
-async def test_server_starts_over_stdio() -> None:
-    params = StdioServerParameters(command=sys.executable, args=["-m", "{module_name}.server"])
-    async with Client(params) as client:
-        tools = await client.list_tools()
+async def test_installed_command_serves_over_stdio() -> None:
+    command = shutil.which("{name}", path=str(Path(sys.executable).parent))
+    assert command is not None
+
+    with anyio.fail_after(10):  # a server on the wrong transport would otherwise hang the test
+        async with Client(StdioServerParameters(command=command)) as client:
+            tools = await client.list_tools()
 
     assert [tool.name for tool in tools.tools] == ["greet"]
 

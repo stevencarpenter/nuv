@@ -6,7 +6,7 @@ description: Check that `nuv new` (`run_new` in `src/nuv/commands/new.py`) canno
 # Verify the data safety of `nuv new`
 
 `run_new` holds the only destructive call in this repo: `shutil.rmtree(target)` at
-`src/nuv/commands/new.py:632`. Unit tests cover a few examples of the failure path with a mocked
+`src/nuv/commands/new.py:645`. Unit tests cover a few examples of the failure path with a mocked
 `uv`. This check covers every case in a stated scope.
 
 ## The promise and the harm
@@ -34,11 +34,11 @@ Coverage record. The check describes this code at sync commit **`e6b2e65`**.
 
 | Code in `src/nuv/commands/new.py` | What the check depends on |
 | --- | --- |
-| `run_new` (line 573) | The order validate, `resolve_target`, create (`mkdir`, or `touch(exist_ok=False)` for `script`), `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install` (projects only). The `except (ValueError, RuntimeError, OSError)` clause and its cleanup condition (`shutil.rmtree`, or `unlink` for `script`). |
-| `resolve_target` (line 548) | The refusal when the target path exists, for the default path and for `--at`. |
+| `run_new` (line 584) | The order validate, `resolve_target`, create (`mkdir`, or `touch(exist_ok=False)` for `script`), `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install` (projects only). The `except (ValueError, RuntimeError, OSError)` clause and its cleanup condition (`shutil.rmtree`, or `unlink` for `script`). |
+| `resolve_target` (line 552) | The refusal when the target path exists, for the default path and for `--at`. |
 | `scaffold_files` (line 225) and every `_scaffold_*` function | Every `Path.mkdir`, `Path.touch`, `Path.write_text`, and `Path.chmod` call is one step. |
 | `write_with_trailing_newline` (line 90), `render_template` (line 59) | Every `Path.write_text` and `Path.read_text` call is one step. |
-| `run_uv_sync` (line 517), `run_tool_install` (line 529) | Every `shutil.which` and `subprocess.run` call is one step. |
+| `run_uv_sync` (line 521), `run_tool_install` (line 533) | Every `shutil.which` and `subprocess.run` call is one step. |
 | `ARCHETYPES`, `INSTALL_MODES` | The check enumerates both tuples. A new archetype or mode is included without an edit. |
 
 To see whether the covered code changed since the sync commit:
@@ -140,13 +140,13 @@ The check is wrong, not the code, in these cases:
 The current code breaks `CLEAN` in two ways. The check reports both on every run. Neither one
 loses user data. Product code was not changed.
 
-- **`F1-new-parents-remain`** (3,134 cases). `nuv new demo-app --at deep/nested/demo-app` where
-  `deep` does not exist. `target.mkdir(parents=True)` at `new.py:605` creates `deep` and
-  `deep/nested`. A later step fails. `run_new` removes only `target` at `new.py:632`, so the
+- **`F1-new-parents-remain`** (3,152 cases). `nuv new demo-app --at deep/nested/demo-app` where
+  `deep` does not exist. `target.mkdir(parents=True)` at `new.py:618` creates `deep` and
+  `deep/nested`. A later step fails. `run_new` removes only `target` at `new.py:645`, so the
   empty directories `deep` and `deep/nested` remain. When the failure is in the `mkdir` of a
   parent, `created_target` is still false and nothing is removed.
-- **`F2-uncaught-exception-keeps-target`** (7,280 cases). A step raises an exception that the
-  `except` clause at `new.py:626` does not name, for example `KeyboardInterrupt` when the user
+- **`F2-uncaught-exception-keeps-target`** (7,322 cases). A step raises an exception that the
+  `except` clause at `new.py:639` does not name, for example `KeyboardInterrupt` when the user
   presses Ctrl-C during `uv sync`, or `KeyError` from a bad placeholder in a template.
   `run_new` does not return. The partial target remains although `--keep-on-failure` was not
   given, and the next `nuv new` with the same name is refused with `Directory already exists`.
@@ -168,7 +168,7 @@ filesystem:
   type that `run_new` does not catch (`KeyError`), `uv` missing from `PATH`, a non-zero exit of
   `uv sync` or `uv tool install`, and `KeyboardInterrupt` at a subprocess step.
 
-For `script`, the target is the file `demo-app.py`, and `--install editable` must be refused.
+For `script`, the target is the file `demo-app.py`, and `--install editable` must be refused. `lib` must refuse it too.
 
 Atomicity rules. One step is one call of `Path.mkdir`, `Path.touch`, `Path.chmod`, `Path.write_text`, `Path.read_text`,
 `shutil.which`, or `subprocess.run`. A fault replaces the call, so the call has no effect,

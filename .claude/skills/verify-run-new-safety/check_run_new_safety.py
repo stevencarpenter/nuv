@@ -247,7 +247,7 @@ def snapshot(root: Path) -> dict[str, tuple]:
 
 
 @contextmanager
-def instrumented(steps: Steps, root: Path) -> Generator[None]:
+def instrumented(steps: Steps, root: Path, templates_root: Path) -> Generator[None]:
     """Count every filesystem and subprocess step of run_new, and fail the chosen one."""
     real_mkdir, real_write, real_read = Path.mkdir, Path.write_text, Path.read_text
     real_touch, real_chmod = Path.touch, Path.chmod
@@ -289,8 +289,11 @@ def instrumented(steps: Steps, root: Path) -> Generator[None]:
         real_chmod(self, *args, **kwargs)
 
     def read_text(self: Path, *args, **kwargs):
-        if steps.hit("read_text", "templates/" + "/".join(self.parts[-2:])):
+        is_template = self.is_relative_to(templates_root)
+        if steps.hit("read_text", "templates/" + "/".join(self.parts[-2:]) if is_template else rel(self)):
             _raise_fault(steps.fault)
+        if not is_template:
+            return real_read(self, *args, **kwargs)  # a generated file, which --db reads back to patch it
         if self not in _TEMPLATE_TEXT:
             _TEMPLATE_TEXT[self] = real_read(self, *args, **kwargs)
         return _TEMPLATE_TEXT[self]
@@ -337,7 +340,7 @@ def run_case(mod: types.ModuleType, case: Case) -> tuple[Steps, tuple[str, objec
         pre = snapshot(root)
         os.chdir(work)
         try:
-            with instrumented(steps, root):
+            with instrumented(steps, root, mod._TEMPLATES_ROOT.resolve()):
                 try:
                     code = mod.run_new(NAME, at=at, cwd=work, archetype=case.archetype, install_mode=case.install, keep_on_failure=case.keep, db=case.db)
                     outcome: tuple[str, object] = ("returned", code)
@@ -360,7 +363,7 @@ def judge(case: Case, steps: Steps, outcome: tuple[str, object], pre: dict, post
         return os.path.relpath(path, root)
 
     def story() -> str:
-        call = f'run_new("{NAME}", archetype="{case.archetype}", install_mode="{case.install}", keep_on_failure={case.keep})'
+        call = f'run_new("{NAME}", archetype="{case.archetype}", install_mode="{case.install}", keep_on_failure={case.keep}, db={case.db})'
         where = {"default": "no --at", "at-absolute": "--at <absolute path>", "at-relative": "--at <relative path>"}[case.entry]
         fault = f"step {case.fault_at}: {steps.fired} -> {case.fault}" if steps.fired else "no fault"
         return f"target pre-state: {case.prestate}, {where}\n    {call}\n    {fault}\n    run_new {outcome[0]} {outcome[1]}"
@@ -481,7 +484,7 @@ def check(mod: types.ModuleType) -> int:
             total += 1
             faulted += case.fault is not None
             if case.fault is None and case.prestate == "absent" and case.entry == "default" and not case.keep:
-                step_counts[(case.archetype, case.install)] = step_count
+                step_counts[(case.archetype + ("+db" if case.db else ""), case.install)] = step_count
             for violation in found:
                 finding = classify(violation)
                 (known[finding] if finding else new.setdefault(violation.prop, [])).append(violation)

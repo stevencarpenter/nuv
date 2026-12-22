@@ -10,6 +10,8 @@ Register it with Claude Code, from this directory:
 claude mcp add {name} -- uv run --directory "$PWD" {name}
 ```
 
+That registers the server for this directory only. Add `--scope user` to use it from other projects.
+
 Add a tool: write a typed function in `src/{module_name}/server.py` and decorate it with `@mcp.tool()`. The docstring is the tool description.
 
 ## Development

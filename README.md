@@ -245,7 +245,7 @@ my-pipeline/
     └── explore.py                   # marimo
 ```
 
-Default Python version: 3.14.
+Default Python version: 3.13.
 
 ```bash
 uv run pytest          # passing, ≥90% branch coverage enforced

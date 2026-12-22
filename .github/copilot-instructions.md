@@ -67,11 +67,11 @@ uv run ty check src/
 
 ## Adding a new archetype
 
-All eight steps are required. Use `ds` as the reference — it is the only archetype wired end to end.
+All eight steps are required. Use `ds` as the reference.
 
 1. Create `src/nuv/templates/<archetype>/` with the required `.tpl` files.
-2. Add the archetype to `ARCHETYPES` in `src/nuv/cli.py` (drives the `--archetype` choices).
-3. Add it to `VALID_ARCHETYPES` in `src/nuv/commands/new.py` (drives the runtime guard). These two lists are duplicated and nothing tests that they agree.
+2. Add the archetype to `ARCHETYPES` in `src/nuv/commands/new.py` (drives the `--archetype` choices and the runtime guard).
+3. Add it to `SRC_ONLY_ARCHETYPES` and `NO_TOOL_ARCHETYPES` there, when they apply.
 4. Add a `DEFAULT_PYTHON_VERSIONS` entry in `src/nuv/commands/new.py` — a missing entry silently falls back to 3.14 instead of failing.
 5. Write a `_scaffold_<archetype>()` helper **and** an explicit `case` arm in `scaffold_files()`. The `match` ends in `case _:` routing to `_scaffold_fastapi`, so a missing arm sends your archetype to the FastAPI scaffolder — it fails with a confusing `FileNotFoundError: Template not found: <archetype>/init.py.tpl`.
 6. Add tests to `tests/test_new.py`. Stub heavy runtime dependencies (see `_install_pyspark_stubs`) — nuv's own suite must never require an archetype's runtime stack.

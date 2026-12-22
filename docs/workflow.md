@@ -27,8 +27,8 @@ scaffold has been created and its own suite has passed.
 ## Adding an archetype — all eight, or it is not done
 
 1. `src/nuv/templates/<archetype>/` with its `.tpl` files.
-2. `ARCHETYPES` in `src/nuv/cli.py`.
-3. `VALID_ARCHETYPES` in `src/nuv/commands/new.py`.
+2. `ARCHETYPES` in `src/nuv/commands/new.py`. `cli.py` imports it.
+3. `SRC_ONLY_ARCHETYPES` and `NO_TOOL_ARCHETYPES` there, when they apply.
 4. A `DEFAULT_PYTHON_VERSIONS` entry.
 5. A `_scaffold_<archetype>()` helper **and** an explicit `case` arm in
    `scaffold_files()` — the catch-all arm is FastAPI.
@@ -36,7 +36,7 @@ scaffold has been created and its own suite has passed.
 7. A scaffold smoke-test step in `.github/workflows/ci.yml`.
 8. A `### <archetype>` section under `## Archetypes` in `README.md`.
 
-All six archetypes are wired through all eight points. Copy `ds` or `polars` as
+Every archetype is wired through these points. Copy `ds` or `polars` as
 the reference — their CI steps run the generated project's `ruff check`,
 `ruff format --check`, and `ty check` alongside its tests, which is the standard
 a new archetype must meet.
@@ -72,7 +72,7 @@ module-level helpers, `tmp_path` / `caplog` / `monkeypatch` fixtures, and
 - Work on a branch and merge through a PR — history is `summary (#NN)`. Do not
   commit directly to `main`.
 - CI must be green to merge: lint and type check on 3.14; tests on 3.11 and
-  3.14; scaffold smoke tests for all six archetypes; and wheel install checks.
+  3.14; scaffold smoke tests for the archetypes; and wheel checks.
 
 ## Packaging changes need their own proof
 

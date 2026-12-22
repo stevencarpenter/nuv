@@ -395,8 +395,8 @@ def _add_fastapi_db(target: Path, *, template_vars: dict[str, str], module_name:
     )
     readme = target / "README.md"
     write_with_trailing_newline(readme, readme.read_text(encoding="utf-8") + render("readme.md.tpl"))
-    gitignore = target / ".gitignore"
-    write_with_trailing_newline(gitignore, gitignore.read_text(encoding="utf-8") + "*.db\n")
+    for ignore_file in (target / ".gitignore", target / ".dockerignore"):
+        write_with_trailing_newline(ignore_file, ignore_file.read_text(encoding="utf-8") + "*.db\n")
 
 
 def _scaffold_polars(
@@ -551,7 +551,8 @@ def run_tool_install(target: Path, *, mode: str) -> None:
 
 def resolve_target(name: str, *, at: str | None, cwd: Path, archetype: str = "script") -> Path:
     is_script = archetype == "script"
-    target = Path(at) if at else cwd / (f"{name}.py" if is_script else name)
+    # Absolute, because uv runs inside the target and the printed commands run from elsewhere.
+    target = cwd / (at or (f"{name}.py" if is_script else name))
     if target.exists():
         raise ValueError(f"{'Directory' if target.is_dir() or not is_script else 'File'} already exists: {target}")
     return target
@@ -572,6 +573,12 @@ def validate_script_filename(target: Path) -> None:
         raise ValueError(f"Script path must end in .py: {target}")
     if target.stem == "click" or target.stem in sys.stdlib_module_names | NEWER_STDLIB_MODULES:
         raise ValueError(f"Script file name hides the Python module {target.stem!r}: {target.name}. Choose another name.")
+
+
+def validate_package_name(module_name: str) -> None:
+    """Refuse a package name that another module hides: the standard library, or the project's tests."""
+    if module_name in sys.stdlib_module_names | NEWER_STDLIB_MODULES | {"test", "tests"}:
+        raise ValueError(f"Name hides or is hidden by the Python module {module_name!r}. Choose another name.")
 
 
 def run_new(
@@ -600,6 +607,8 @@ def run_new(
             raise ValueError(f"--install editable needs a command to install. The {archetype} archetype has none.")
         target = resolve_target(validated, at=at, cwd=cwd, archetype=archetype)
         module_name = validated.replace("-", "_")
+        if not is_script:
+            validate_package_name(module_name)
         if is_script:
             validate_script_filename(target)
             target.parent.mkdir(parents=True, exist_ok=True)

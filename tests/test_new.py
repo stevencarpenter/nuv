@@ -1718,11 +1718,16 @@ def test_scaffold_files_fastapi_without_db_has_no_database(tmp_path: Path) -> No
     assert "sqlalchemy" not in (target / "pyproject.toml").read_text()
 
 
-def test_db_template_anchor_must_match_once(tmp_path: Path) -> None:
-    with patch("nuv.commands.new.render_template", return_value="no anchors here"):
+def test_db_template_anchor_must_match_once(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    with (
+        patch("nuv.commands.new.render_template", return_value="no anchors here"),
+        patch("nuv.commands.new.subprocess.run") as mock_run,
+    ):
         result = run_new("demo-app", cwd=tmp_path, archetype="fastapi", db=True)
 
     assert result == 1
+    assert "Template anchor not found exactly once" in caplog.text
+    mock_run.assert_not_called()
     assert not (tmp_path / "demo-app").exists()
 
 
@@ -1770,3 +1775,28 @@ def test_lib_publish_workflow_pins_actions_and_isolates_the_token(tmp_path: Path
     build, publish = workflow.split("\n  publish:\n")
     assert "id-token" not in build.split("\njobs:\n")[1]
     assert "run:" not in publish
+
+
+@pytest.mark.parametrize("name", ["calendar", "logging", "tests", "test", "annotationlib"])
+def test_run_new_rejects_a_package_name_that_another_module_hides(tmp_path: Path, name: str) -> None:
+    assert run_new(name, cwd=tmp_path, archetype="cli") == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_run_new_resolves_a_relative_at_against_cwd(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    with (
+        patch("nuv.commands.new.shutil.which", return_value="/usr/bin/uv"),
+        patch("nuv.commands.new.subprocess.run", return_value=MagicMock(returncode=0)) as mock_run,
+        caplog.at_level("WARNING", logger="nuv.commands.new"),
+    ):
+        assert run_new("demo-app", at="libs/demo-app", cwd=tmp_path, archetype="lib") == 0
+        assert run_new("demo-cli", at="tools/demo-cli", cwd=tmp_path, archetype="cli", install_mode="editable") == 0
+
+    assert f"uv add --editable {tmp_path / 'libs' / 'demo-app'}" in caplog.text
+    mock_run.assert_called_with(["uv", "tool", "install", "--editable", str(tmp_path / "tools" / "demo-cli")], cwd=tmp_path / "tools" / "demo-cli", check=False)
+
+
+def test_scaffold_files_fastapi_db_ignores_the_local_database(tmp_path: Path) -> None:
+    target = _scaffold(tmp_path, "fastapi", db=True)
+
+    assert "*.db\n" in (target / ".dockerignore").read_text()

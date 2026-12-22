@@ -16,7 +16,11 @@ import {module_name}
 
 ## Release
 
-Set `version` in `pyproject.toml`, then push the tag `vX.Y.Z`. Read `.github/workflows/publish.yml` first.
+Read `.github/workflows/publish.yml` first. Then:
+
+1. Run `uv version X.Y.Z`. It updates `pyproject.toml` and `uv.lock`.
+2. Commit both files.
+3. Push the tag `vX.Y.Z`. The workflow stops when the tag and the version differ.
 
 ## Development
 

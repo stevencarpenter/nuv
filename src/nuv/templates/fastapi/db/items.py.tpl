@@ -18,10 +18,13 @@ class ItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
 
 
-class ItemOut(ItemIn):
+class ItemOut(BaseModel):
+    """A stored row. It does not repeat the input rules, so an old row cannot break a response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    name: str
 
 
 @router.post("", status_code=201, response_model=ItemOut)
