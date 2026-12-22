@@ -6,7 +6,7 @@ description: Check that `nuv new` (`run_new` in `src/nuv/commands/new.py`) canno
 # Verify the data safety of `nuv new`
 
 `run_new` holds the only destructive call in this repo: `shutil.rmtree(target)` at
-`src/nuv/commands/new.py:485`. Unit tests cover a few examples of the failure path with a mocked
+`src/nuv/commands/new.py:531`. Unit tests cover a few examples of the failure path with a mocked
 `uv`. This check covers every case in a stated scope.
 
 ## The promise and the harm
