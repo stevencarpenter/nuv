@@ -40,7 +40,7 @@ def cli(ctx: click.Context, log_level: str) -> None:
 
 @cli.command(name="new", help="Create a new script or project.")
 @click.argument("name")
-@click.option("--at", "at", metavar="PATH", default=None, help="Target path. script: a file (default: ./<name>.py). Others: a directory (default: ./<name>).")
+@click.option("--at", "at", metavar="PATH", default=None, help="Target path. script: a .py file (default: ./<name>.py). Others: a directory (default: ./<name>).")
 @click.option(
     "--archetype",
     default="script",

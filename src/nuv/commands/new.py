@@ -457,17 +457,24 @@ def resolve_target(name: str, *, at: str | None, cwd: Path, archetype: str = "sc
     is_script = archetype == "script"
     target = Path(at) if at else cwd / (f"{name}.py" if is_script else name)
     if target.exists():
-        raise ValueError(f"{'File' if is_script else 'Directory'} already exists: {target}")
+        raise ValueError(f"{'Directory' if target.is_dir() or not is_script else 'File'} already exists: {target}")
     return target
 
 
+# Standard library modules that are newer than nuv's oldest Python. sys.stdlib_module_names
+# describes the Python that runs nuv, not the Python that runs the script.
+NEWER_STDLIB_MODULES = frozenset({"annotationlib", "compression", "profiling"})
+
+
 def validate_script_filename(target: Path) -> None:
-    """Refuse a script file name that hides a module the script imports.
+    """Refuse a script path without `.py`, or a name that hides a module the script imports.
 
     Python searches the script's own directory first, so `logging.py` or `click.py`
     replaces the real module, including for the modules that import it.
     """
-    if target.suffix == ".py" and (target.stem == "click" or target.stem in sys.stdlib_module_names):
+    if target.suffix != ".py":
+        raise ValueError(f"Script path must end in .py: {target}")
+    if target.stem == "click" or target.stem in sys.stdlib_module_names | NEWER_STDLIB_MODULES:
         raise ValueError(f"Script file name hides the Python module {target.stem!r}: {target.name}. Choose another name.")
 
 

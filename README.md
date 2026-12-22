@@ -61,6 +61,8 @@ uv run --script check-orphans.py                   # same, without the executabl
 uv add --script check-orphans.py httpx             # add a dependency to the header
 ```
 
+`--at` must end in `.py`. A name that hides a Python module, such as `logging`, is refused.
+
 `--install editable` is rejected, because a script has no project to install. Use `util` when the code needs tests or a second module.
 
 Default Python version: 3.14.

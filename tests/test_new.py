@@ -509,6 +509,22 @@ def test_run_new_script_checks_the_at_file_name(tmp_path: Path) -> None:
     assert run_new("logging", at=str(tmp_path / "check-logs.py"), cwd=tmp_path) == 0
 
 
+def test_run_new_script_rejects_modules_newer_than_this_python(tmp_path: Path) -> None:
+    assert run_new("annotationlib", cwd=tmp_path) == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("at", ["newdir/", "tools/check"])
+def test_run_new_script_requires_py_suffix(tmp_path: Path, at: str) -> None:
+    assert run_new("check", at=f"{tmp_path}/{at}", cwd=tmp_path) == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_run_new_script_reports_existing_directory(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    assert run_new("check", at=str(tmp_path), cwd=tmp_path) == 1
+    assert "Directory already exists" in caplog.text
+
+
 def test_run_new_missing_template(tmp_path: Path) -> None:
     with patch(
         "nuv.commands.new.scaffold_files",
