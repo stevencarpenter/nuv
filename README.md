@@ -53,6 +53,8 @@ nuv new <name> --keep-on-failure            # keep generated files if sync/insta
 
 ## Archetypes
 
+For every archetype except `script`, a name that hides or is hidden by a Python module, such as `calendar` or `tests`, is refused.
+
 ### script (default)
 
 One executable Python file that carries its Python version and dependencies in a [PEP 723](https://peps.python.org/pep-0723/) header. It runs through uv, not the system Python. There is no project directory, lockfile, or test suite.
@@ -212,6 +214,13 @@ Docker:
 ```bash
 docker build -t my-api .
 docker run -p 8000:8000 my-api
+```
+
+With `--db`, the container user cannot write a SQLite file, so set `DATABASE_URL`:
+
+```bash
+docker run --rm -e DATABASE_URL=postgresql+asyncpg://... my-api alembic upgrade head
+docker run -p 8000:8000 -e DATABASE_URL=postgresql+asyncpg://... my-api
 ```
 
 ### polars
@@ -392,7 +401,7 @@ Every generated project (all archetypes except `script`) ships with these tools 
 | ruff | lint + format |
 | ty | type checking |
 
-By default, `nuv new` logs the next command. For a script it is `uv run --script <path>`. For a project it installs the tool:
+By default, `nuv new` logs the next command and does not run it. For a script it is `uv run --script <path>`. For `lib` it is `uv add --editable <project-path>`. For any other project it installs the tool:
 
 ```bash
 uv tool install --editable <project-path>

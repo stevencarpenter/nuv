@@ -2,7 +2,7 @@
 
 ## Definition of done
 
-All four gates in `40-nuv-stack.md` pass, run in the non-mutating CI form.
+All four gates in [`stack.md`](stack.md) pass, run in the non-mutating CI form.
 
 Generator changes carry a second, higher bar: **the generated project must be
 green too.** Asserting on rendered strings in `tests/test_new.py` proves the
@@ -22,7 +22,7 @@ scaffold has been created and its own suite has passed.
    ```
 3. If the change touched a `pyproject.toml.tpl`, `dockerfile.tpl`, or
    `readme.md.tpl`, read the rendered output. Brace-escaping mistakes
-   (`50-nuv-architecture.md`) surface nowhere else.
+   (see [`architecture.md`](architecture.md)) surface nowhere else.
 
 ## Adding an archetype — all eight, or it is not done
 
@@ -76,14 +76,22 @@ module-level helpers, `tmp_path` / `caplog` / `monkeypatch` fixtures, and
 
 ## Packaging changes need their own proof
 
-The CI wheel smoke test only runs `nuv --help`, which passes even if no `.tpl`
-file shipped. If a change touches the hatch `include`/`packages` config or moves
+CI checks that every `.tpl` file is in the wheel. It does not scaffold every
+archetype from the wheel. `nuv --help` reads no template. If a change touches the hatch `include`/`packages` config or moves
 template files, prove it by scaffolding **from the built wheel**, not the source
 tree:
 
 ```
 uv build && uvx --from dist/*.whl nuv new wheelcheck --at /tmp/wheelcheck --archetype <archetype>
 ```
+
+## Versions
+
+- The CI and publish workflows set `UV_EXCLUDE_NEWER`, so uv ignores very new
+  releases there. A dependency floor inside that window fails CI. Generated
+  projects do not get the setting.
+- The workflows pin actions to commit SHAs. When you update a pin, update the
+  `lib` publish template too.
 
 ## Hygiene
 
