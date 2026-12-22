@@ -27,6 +27,7 @@ Preconditions:
 - The baseline in [README](./README.md) holds.
 - The scratch directory has no `occupied`, `gone-tool`, or `kept-tool` entry.
 
+- **Script shadows a module.** Run `nv nuv fail-name-shadow --expect 1 -- new logging`. Stderr has `Script file name hides the Python module 'logging'`. No `logging.py` exists afterward.
 - **Name with a space.** Run `nv nuv fail-name-space --expect 1 -- new "bad name"`. Stderr is `ERROR nuv.commands.new: Name cannot contain spaces.`
 - **Empty name.** Run `nv nuv fail-name-empty --expect 1 -- new ""`. Stderr has `Name cannot be empty.`
 - **Leading hyphen.** Run `nv nuv fail-name-hyphen --expect 1 -- new -- -x`. Stderr has `Name cannot start with a leading hyphen.`

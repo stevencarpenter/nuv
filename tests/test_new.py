@@ -496,6 +496,19 @@ def test_run_new_script_failure_cleanup(tmp_path: Path, keep_on_failure: bool, r
     assert (tmp_path / "check.py").exists() is remains
 
 
+@pytest.mark.parametrize("name", ["logging", "click", "typing", "inspect"])
+def test_run_new_script_rejects_name_that_shadows_an_import(tmp_path: Path, name: str) -> None:
+    assert run_new(name, cwd=tmp_path) == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_run_new_script_checks_the_at_file_name(tmp_path: Path) -> None:
+    assert run_new("check", at=str(tmp_path / "tools" / "logging.py"), cwd=tmp_path) == 1
+    assert list(tmp_path.iterdir()) == []
+
+    assert run_new("logging", at=str(tmp_path / "check-logs.py"), cwd=tmp_path) == 0
+
+
 def test_run_new_missing_template(tmp_path: Path) -> None:
     with patch(
         "nuv.commands.new.scaffold_files",

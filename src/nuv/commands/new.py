@@ -6,6 +6,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -460,6 +461,16 @@ def resolve_target(name: str, *, at: str | None, cwd: Path, archetype: str = "sc
     return target
 
 
+def validate_script_filename(target: Path) -> None:
+    """Refuse a script file name that hides a module the script imports.
+
+    Python searches the script's own directory first, so `logging.py` or `click.py`
+    replaces the real module, including for the modules that import it.
+    """
+    if target.suffix == ".py" and (target.stem == "click" or target.stem in sys.stdlib_module_names):
+        raise ValueError(f"Script file name hides the Python module {target.stem!r}: {target.name}. Choose another name.")
+
+
 def run_new(
     name: str,
     *,
@@ -484,6 +495,7 @@ def run_new(
         target = resolve_target(validated, at=at, cwd=cwd, archetype=archetype)
         module_name = validated.replace("-", "_")
         if is_script:
+            validate_script_filename(target)
             target.parent.mkdir(parents=True, exist_ok=True)
             # Exclusive create: it refuses a dangling symlink, which a plain write would follow.
             target.touch(exist_ok=False)

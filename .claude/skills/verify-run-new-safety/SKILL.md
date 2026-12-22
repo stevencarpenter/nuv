@@ -34,11 +34,11 @@ Coverage record. The check describes this code at sync commit **`e6b2e65`**.
 
 | Code in `src/nuv/commands/new.py` | What the check depends on |
 | --- | --- |
-| `run_new` (line 463) | The order validate, `resolve_target`, create (`mkdir`, or `touch(exist_ok=False)` for `script`), `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install` (projects only). The `except (ValueError, RuntimeError, OSError)` clause and its cleanup condition (`shutil.rmtree`, or `unlink` for `script`). |
-| `resolve_target` (line 455) | The refusal when the target path exists, for the default path and for `--at`. |
-| `scaffold_files` (line 220) and every `_scaffold_*` function | Every `Path.mkdir`, `Path.touch`, `Path.write_text`, and `Path.chmod` call is one step. |
-| `write_with_trailing_newline` (line 89), `render_template` (line 58) | Every `Path.write_text` and `Path.read_text` call is one step. |
-| `run_uv_sync` (line 424), `run_tool_install` (line 436) | Every `shutil.which` and `subprocess.run` call is one step. |
+| `run_new` (line 474) | The order validate, `resolve_target`, create (`mkdir`, or `touch(exist_ok=False)` for `script`), `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install` (projects only). The `except (ValueError, RuntimeError, OSError)` clause and its cleanup condition (`shutil.rmtree`, or `unlink` for `script`). |
+| `resolve_target` (line 456) | The refusal when the target path exists, for the default path and for `--at`. |
+| `scaffold_files` (line 221) and every `_scaffold_*` function | Every `Path.mkdir`, `Path.touch`, `Path.write_text`, and `Path.chmod` call is one step. |
+| `write_with_trailing_newline` (line 90), `render_template` (line 59) | Every `Path.write_text` and `Path.read_text` call is one step. |
+| `run_uv_sync` (line 425), `run_tool_install` (line 437) | Every `shutil.which` and `subprocess.run` call is one step. |
 | `ARCHETYPES`, `INSTALL_MODES` | The check enumerates both tuples. A new archetype or mode is included without an edit. |
 
 To see whether the covered code changed since the sync commit:
