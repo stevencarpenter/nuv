@@ -9,6 +9,10 @@ on:
 # Actions are pinned to commit SHAs, because a tag can move.
 permissions: {}
 
+# Protect this repo from new releases: uv ignores packages published in the last 2 days.
+env:
+  UV_EXCLUDE_NEWER: "2 days"
+
 jobs:
   build:
     runs-on: ubuntu-latest

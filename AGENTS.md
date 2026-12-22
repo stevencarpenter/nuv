@@ -46,6 +46,7 @@ Two generated-project gates already fail on `main`: `ruff format --check` in `sp
 ## Rules
 
 - `main` accepts changes only through a pull request with one approving review. The only merge method is squash.
+- The CI and publish workflows set `UV_EXCLUDE_NEWER`. A dependency floor that is newer than that window fails there. Do not add the setting to templates or generated projects.
 - `src/nuv/` must run on Python 3.11. CI tests 3.11 and 3.14. `.python-version` pins 3.14 for local work only. Template content targets the archetype's version in `DEFAULT_PYTHON_VERSIONS`, not 3.11.
 - Templates render with `str.format()`. Double every literal brace as `{{` and `}}`. The only placeholders are `{name}`, `{module_name}`, `{python_version}`, `{python_version_nodot}`, `{uv_docker_image}`, and `{python_docker_image}`. Ruff and ty do not check `.tpl` files. Scaffold the archetype and run its gates to check the rendered output.
 - Do not add a `.ipynb.tpl` file. `generate_jupyter_notebook()` and `generate_ds_notebook()` build the notebooks in code.

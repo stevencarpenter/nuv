@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Protect this repo from new releases: uv ignores packages published in the last 2 days.
+env:
+  UV_EXCLUDE_NEWER: "2 days"
+
 jobs:
   lint:
     runs-on: ubuntu-latest
