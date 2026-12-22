@@ -115,4 +115,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except click.exceptions.UsageError as exc:
         exc.show()
         raise SystemExit(exc.exit_code) from exc
+    except click.exceptions.Abort:  # Ctrl-C while the command runs
+        click.echo("Aborted!", err=True)
+        return 1
     return result if isinstance(result, int) else 0

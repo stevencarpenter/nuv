@@ -1584,7 +1584,7 @@ def test_scaffold_files_util_agent_instructions(tmp_path: Path) -> None:
 def test_scaffold_files_util_tests_import_package(tmp_path: Path) -> None:
     target = _scaffold_util(tmp_path)
 
-    assert "from my_util.main import main" in (target / "tests" / "test_main.py").read_text()
+    assert "from my_util.main import _cli, main" in (target / "tests" / "test_main.py").read_text()
     assert "from my_util._logging import configure" in (target / "src" / "my_util" / "main.py").read_text()
 
 
@@ -1800,3 +1800,11 @@ def test_scaffold_files_fastapi_db_ignores_the_local_database(tmp_path: Path) ->
     target = _scaffold(tmp_path, "fastapi", db=True)
 
     assert "*.db\n" in (target / ".dockerignore").read_text()
+
+
+def test_cli_abort_exits_without_a_traceback(capsys: pytest.CaptureFixture[str]) -> None:
+    with patch("nuv.commands.new.run_new", side_effect=KeyboardInterrupt):
+        result = cli_main(["new", "demo-app"])
+
+    assert result == 1
+    assert "Aborted!" in capsys.readouterr().err
