@@ -1,6 +1,6 @@
 # nuv
 
-nuv is a CLI that scaffolds uv Python projects. `nuv new <name>` renders one archetype (`script`, `spark`, `fastapi`, `polars`, `ds`, or `util`) from templates, runs `uv sync` in the new project, and logs or runs `uv tool install`. Most of the code is a generator, so a change is done only when nuv's own gates pass and the projects that nuv generates have no new gate failures. `README.md` describes each archetype and the Claude Code plugin. `docs/architecture.md`, `docs/stack.md`, and `docs/workflow.md` explain the design and the change workflow.
+nuv is a CLI that scaffolds uv Python projects. `nuv new <name>` renders one archetype (`script`, `spark`, `fastapi`, `polars`, `ds`, or `util`) from templates. `script` is one PEP 723 file, `<name>.py`, with no sync or install. Each other archetype is a project: nuv runs `uv sync` in it, and logs or runs `uv tool install`. Most of the code is a generator, so a change is done only when nuv's own gates pass and the projects that nuv generates have no new gate failures. `README.md` describes each archetype and the Claude Code plugin. `docs/architecture.md`, `docs/stack.md`, and `docs/workflow.md` explain the design and the change workflow.
 
 `CLAUDE.md` is a symlink to this file. Edit `AGENTS.md` only. `just check` fails when the symlink is missing or wrong.
 
@@ -23,7 +23,7 @@ The justfile has shortcuts:
 
 `just check` does not run ty, and its lint step rewrites files and fails only on errors that ruff cannot fix. A pass is not proof that the CI gates pass. `just lint` also reformats Python code blocks in Markdown files, for example in `docs/superpowers/plans/`. Revert those changes.
 
-To test a generated project, run:
+To test a generated project (not `script`, which has no project), run:
 
     d="$(mktemp -d)/smoke" && uv run --frozen nuv new smoke --at "$d" --archetype <archetype> &&
       (cd "$d" || exit 1; uv sync --frozen || exit 1; f=0; uv run --frozen pytest || f=1; uv run --frozen ruff check . || f=1;
@@ -36,7 +36,7 @@ Two generated-project gates already fail on `main`: `ruff format --check` in `sp
 ## Layout
 
 - `src/nuv/cli.py`: the click group and the `new` command. It parses options and calls `run_new()`.
-- `src/nuv/commands/new.py`: all logic. It holds `ARCHETYPES`, `DEFAULT_PYTHON_VERSIONS`, `run_new()`, `scaffold_files()`, one `_scaffold_<archetype>()` function for each archetype except `script`, and `render_template()`. `scaffold_files()` writes the `script` files itself.
+- `src/nuv/commands/new.py`: all logic. It holds `ARCHETYPES`, `DEFAULT_PYTHON_VERSIONS`, `run_new()`, `scaffold_files()`, one `_scaffold_<archetype>()` function for each archetype, and `render_template()`. `_scaffold_script()` writes one file and returns early from `scaffold_files()`.
 - `src/nuv/templates/<archetype>/**/*.tpl`: the files that nuv renders into a generated project. `render_template()` uses `templates/shared/` when the archetype has no file of that name.
 - `tests/test_new.py`: the unit tests. They patch `subprocess.run`, so they do not prove that a generated project syncs or passes its gates.
 - `.claude/skills/verify-nuv/`: drives the real `nuv new` CLI and runs the generated project's gates. `.claude/skills/verify-run-new-safety/`: calls `run_new()` with `uv` mocked and checks that no run deletes or changes a path that existed before it. Use them after a change to `src/nuv/` or to packaging. Run `verify-run-new-safety` before you edit the code that it covers, to get the starting state, and again after the edit. Each `SKILL.md` gives its commands. `verify-nuv` writes evidence to `.artifacts/verify-nuv/`, which is not gitignored. Do not commit it.
@@ -49,7 +49,7 @@ Two generated-project gates already fail on `main`: `ruff format --check` in `sp
 - `src/nuv/` must run on Python 3.11. CI tests 3.11 and 3.14. `.python-version` pins 3.14 for local work only. Template content targets the archetype's version in `DEFAULT_PYTHON_VERSIONS`, not 3.11.
 - Templates render with `str.format()`. Double every literal brace as `{{` and `}}`. The only placeholders are `{name}`, `{module_name}`, `{python_version}`, `{python_version_nodot}`, `{uv_docker_image}`, and `{python_docker_image}`. Ruff and ty do not check `.tpl` files. Scaffold the archetype and run its gates to check the rendered output.
 - Do not add a `.ipynb.tpl` file. `generate_jupyter_notebook()` and `generate_ds_notebook()` build the notebooks in code.
-- After a packaging change or a template file move, build a wheel into a new directory and scaffold every archetype from it: `out=$(mktemp -d) && uv build --wheel --out-dir "$out" && fail=0 && for a in script spark fastapi polars ds util; do uvx --from "$out"/nuv-*.whl nuv new "wc-$a" --at "$out/wc-$a" --archetype "$a" --install none || { echo "FAIL: $a"; fail=1; }; done; [ "$fail" = 0 ]`. It exits nonzero if any archetype fails. With a warm uv cache, this takes about 1 minute. It needs PyPI. `nuv --help` reads no template, so it proves nothing about templates.
+- After a packaging change or a template file move, build a wheel into a new directory and scaffold every archetype from it: `out=$(mktemp -d) && uv build --wheel --out-dir "$out" && fail=0 && for a in script spark fastapi polars ds util; do t="$out/wc-$a"; [ "$a" = script ] && t="$t.py"; uvx --from "$out"/nuv-*.whl nuv new "wc-$a" --at "$t" --archetype "$a" --install none || { echo "FAIL: $a"; fail=1; }; done; [ "$fail" = 0 ]`. It exits nonzero if any archetype fails. With a warm uv cache, this takes about 1 minute. It needs PyPI. `nuv --help` reads no template, so it proves nothing about templates.
 - `--install editable` and `just install` write to the real uv tool and bin directories. Test `--install editable` only through the `verify-nuv` harness, which points `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR` at scratch. Do not run `just install`.
 - `run_new()` catches `ValueError`, `RuntimeError`, and `OSError`. It then removes the target directory if this run created it and `--keep-on-failure` is off. Any other exception, for example a `KeyError` from an unknown template placeholder, leaves a partial project on disk.
 - To add an archetype, change all of these: a `templates/<archetype>/` directory, `ARCHETYPES` and `DEFAULT_PYTHON_VERSIONS` in `commands/new.py`, a `_scaffold_<archetype>()` function with its own `case` arm in `scaffold_files()`, the `--python-version` help text in `cli.py`, `tests/test_new.py`, a smoke-test step in `.github/workflows/ci.yml`, and a section in `README.md`. Without its own arm, the `case _:` arm sends the archetype to `_scaffold_fastapi()`.

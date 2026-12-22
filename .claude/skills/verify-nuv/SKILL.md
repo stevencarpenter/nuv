@@ -83,8 +83,8 @@ Example, the default journey:
 
 ```bash
 nv nuv script-create -- new demo-tool
-nv tree script-tree demo-tool
-nv in script-pytest demo-tool -- uv run --frozen pytest
+nv tree script-tree
+nv in script-run -- ./demo-tool.py --help
 ```
 
 Stable handles for assertions:
@@ -93,7 +93,8 @@ Stable handles for assertions:
   `ERROR nuv.commands.new:`), and also bare `nuv` with no command. `2` a usage error from click
   (stderr has `Error: Invalid value for`).
 - Log lines on stderr, format `LEVEL logger: message`. At the default `WARNING` level a
-  successful `new` prints only the two lines `Run this to install the generated tool:` and
+  successful `new` prints two lines. For a script: `Run the script with:` and
+  `uv run --script <path>`. For a project: `Run this to install the generated tool:` and
   `uv tool install --editable <path>`. `created <path>/` appears only with `--log-level INFO`.
 - The generated tree from `nv tree`, and the content of `.python-version`.
 - The generated project's gates: `uv run --frozen pytest`, `uv run --frozen ruff check .`,

@@ -10,7 +10,7 @@ A loose `fix_things.py` has no pinned dependencies, no Python version, and no ob
 | Tier | Use when | How |
 | --- | --- | --- |
 | 1. Inline | You will run it exactly once, to inspect something | `uv run --with <pkg> python -c '...'`, no file left behind |
-| 2. Script | One reusable file, no tests needed, read-only or low stakes | PEP 723 header, run with `uv run --script` |
+| 2. Script | One file, including a one-off that a subagent writes. No tests needed, read-only or low stakes | `nuv new <name>`, run with `uv run --script` |
 | 3. Project | It needs tests or a second module, or it changes real systems (migration, remediation, backfill) | `nuv new --archetype util` |
 
 Never `pip install`, never a bare `python script.py`, never a hand-made venv.
@@ -20,25 +20,24 @@ Never `pip install`, never a bare `python script.py`, never a hand-made venv.
 One file that carries its own Python version and dependencies.
 
 1. **Name** it in kebab-case, verb first: `check-orphans.py`, `export-report.py`.
-2. **Place** it at the path the user gave. Otherwise, if it operates on the current repo, use `tools/<name>.py` at the repo root. Otherwise, ask.
-3. **Create** it with a header, or let uv write one:
+2. **Place** it at the path the user gave. Otherwise, if it operates on the current repo, use `tools/<name>.py` at the repo root. Otherwise, write it in your scratch directory, or a new `mktemp -d` directory, and report the full path. Do not stop to ask.
+3. **Create** it with nuv. It writes one executable file with the shebang and the PEP 723 header:
+
+   ```bash
+   uvx 'nuv>=0.7.0' new <name> --at tools/<name>.py   # replace tools/<name>.py with the chosen path
+   uv add --script tools/<name>.py <pkg>              # only for extra dependencies; click is included
+   ```
+
+   Keep the `>=0.7.0` bound. An older nuv creates and syncs a whole project at that path, which can change a uv workspace.
+
+   If that command fails because no such nuv version is available, create the file with uv:
 
    ```bash
    uv init --script tools/<name>.py --python 3.14
-   uv add --script tools/<name>.py click     # adds a pinned lower bound to the header
+   uv add --script tools/<name>.py click
    ```
 
-   ```python
-   #!/usr/bin/env -S uv run --script
-   # /// script
-   # requires-python = ">=3.14"
-   # dependencies = [
-   #     "click>=8.5.0",
-   # ]
-   # ///
-   ```
-
-   Set `requires-python` to what the script needs. `uv add --script` writes the interpreter it happened to use. `uv init --script` writes no shebang, so add the `#!/usr/bin/env -S uv run --script` line yourself.
+   Then add `#!/usr/bin/env -S uv run --script` as the first line, and run `chmod +x tools/<name>.py`.
 4. **Run** it with `uv run --script tools/<name>.py`. The `--script` flag keeps a nearby `pyproject.toml` from capturing it. With the shebang in place, `chmod +x` lets the user run it directly.
 5. **Hand off** with the exact invocation. For a run the user must reproduce later, `uv lock --script tools/<name>.py` writes `<name>.py.lock` beside it.
 

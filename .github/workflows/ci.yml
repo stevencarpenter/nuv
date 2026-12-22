@@ -53,8 +53,10 @@ jobs:
       - name: Integration smoke test (script)
         if: matrix.python-version == '3.14'
         run: |
-          uv run --frozen nuv new smoke-test --at /tmp/smoke-test
-          cd /tmp/smoke-test && uv sync --frozen && uv run --frozen pytest
+          uv run --frozen nuv new smoke-test --at /tmp/smoke-test.py
+          /tmp/smoke-test.py --help
+          uvx ruff check /tmp/smoke-test.py
+          uvx ruff format --check /tmp/smoke-test.py
 
       - name: Integration smoke test (util)
         if: matrix.python-version == '3.14'

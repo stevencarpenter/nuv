@@ -2,7 +2,7 @@
 
 ## Project overview
 
-`nuv` is a CLI tool that scaffolds opinionated uv-based Python projects. Running `nuv new <name>` creates a fully configured project with click, logging, a passing test suite, ruff linting/formatting, and ty type checking — all green from commit zero.
+`nuv` is a CLI tool that scaffolds opinionated uv-based Python projects. Running `nuv new <name>` writes `./<name>.py`, a single-file uv script with a PEP 723 header. The other archetypes create projects with click, logging, tests, ruff, and ty.
 
 ## Tech stack
 
@@ -21,7 +21,7 @@ src/nuv/
   commands/
     new.py          # logic for `nuv new`: validate, scaffold, uv sync
   templates/
-    script/         # *.tpl files rendered via str.format()
+    script/         # one template: the single-file uv script
     spark/
     fastapi/
     polars/

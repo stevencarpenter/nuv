@@ -38,15 +38,15 @@ def cli(ctx: click.Context, log_level: str) -> None:
         ctx.exit(1)
 
 
-@cli.command(name="new", help="Create a new project.")
+@cli.command(name="new", help="Create a new script or project.")
 @click.argument("name")
-@click.option("--at", "at", metavar="PATH", default=None, help="Target directory (default: ./<name>).")
+@click.option("--at", "at", metavar="PATH", default=None, help="Target path. script: a .py file (default: ./<name>.py). Others: a directory (default: ./<name>).")
 @click.option(
     "--archetype",
     default="script",
     show_default=True,
     type=click.Choice(ARCHETYPES),
-    help="Project archetype.",
+    help="Script or project archetype.",
 )
 @click.option(
     "--python-version",
@@ -63,10 +63,10 @@ def cli(ctx: click.Context, log_level: str) -> None:
     show_default=True,
     type=click.Choice(INSTALL_MODES),
     help=(
-        "Install behavior for the generated project. "
+        "Install behavior. script has no install step and rejects editable. "
         "editable: run `uv tool install --editable`; "
         "none: skip tool installation; "
-        "command-only: log the install command without running it."
+        "command-only: log the next command (install, or run for script) without running it."
     ),
 )
 @click.option(

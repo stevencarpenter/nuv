@@ -17,7 +17,7 @@ Scaffold opinionated [uv](https://docs.astral.sh/uv/) Python projects — tests 
 nuv new my-tool
 ```
 
-That's it. You get a working project with click, logging, test coverage, ruff, and ty — all green from commit zero.
+That's it. You get `./my-tool.py`, a uv script with click and logging. Other archetypes create full projects with tests, ruff, and ty.
 
 ## Install
 
@@ -34,16 +34,16 @@ uvx nuv new my-tool
 ## Usage
 
 ```
-nuv new <name>                              # creates ./<name>/, syncs deps, prints tool install command
-nuv new <name> --at <path>                  # creates at an explicit path
+nuv new <name>                              # writes ./<name>.py, a single-file uv script
+nuv new <name> --at <path>                  # explicit file path (projects: directory)
 nuv new <name> --archetype spark            # PySpark 4 project with notebooks
 nuv new <name> --archetype fastapi          # FastAPI + Granian + Docker
 nuv new <name> --archetype polars           # Polars + DuckDB + Delta Lake for local data work
 nuv new <name> --archetype ds               # Data science: thin core + commented DS/ML/LLM catalog
 nuv new <name> --archetype util             # Lean reusable utility (uv_build, agent-ready) for scripts, migrations, remediations
 nuv new <name> --python-version 3.13        # override default Python version
-nuv new <name> --install none               # scaffold + sync, skip tool install
-nuv new <name> --install command-only       # log install command, do not execute (default)
+nuv new <name> --install none               # print no follow-up command (projects: skip tool install)
+nuv new <name> --install command-only       # log the run or install command (default)
 nuv new <name> --keep-on-failure            # keep generated files if sync/install fails
 ```
 
@@ -51,22 +51,21 @@ nuv new <name> --keep-on-failure            # keep generated files if sync/insta
 
 ### script (default)
 
-A single-file CLI tool with click and logging.
+One executable Python file that carries its Python version and dependencies in a [PEP 723](https://peps.python.org/pep-0723/) header. It runs through uv, not the system Python. There is no project directory, lockfile, or test suite.
 
 ```bash
-nuv new my-tool
+nuv new check-orphans                              # writes ./check-orphans.py
+nuv new check-orphans --at tools/check-orphans.py  # explicit file path
+./check-orphans.py --help
+uv run --script check-orphans.py                   # same, without the executable bit
+uv add --script check-orphans.py httpx             # add a dependency to the header
 ```
 
-```
-my-tool/
-├── main.py          # click + logging
-├── _logging.py
-├── pyproject.toml   # pytest, ruff, ty, uv
-├── README.md
-└── tests/
-    ├── __init__.py
-    └── test_main.py
-```
+`--at` must end in `.py`. A name that hides a Python module, such as `logging`, is refused.
+
+`--install editable` is rejected, because a script has no project to install. Use `util` when the code needs tests or a second module.
+
+Default Python version: 3.14.
 
 ### util
 
@@ -102,9 +101,9 @@ uv run ty check               # clean
 uv build                      # wheel + sdist via uv_build
 ```
 
-**Compared with `script`:**
-- **Build backend:** `uv_build` instead of hatchling, so the layout is src-only.
-- **No coverage gate:** tests ship and pass, but there's no `--cov-fail-under`.
+**Compared with `script`:** `util` is a project, not one file.
+- **Build backend:** `uv_build`, with a src-only layout.
+- **Tests:** they ship and pass. There is no coverage gate.
 - **`run()` / CLI split:** the logic lives in `run()`, separate from the click wrapper, so the tool is as easy to import as it is to run.
 - **Exit codes:** `run()` returns the exit code, so a check can return non-zero for "drift found", and `click.ClickException` exits 1 cleanly.
 - **Agent instructions:** `AGENTS.md` carries the gates and conventions, including the dry-run and idempotency rules for tools that change things.
@@ -341,13 +340,13 @@ cp -r plugins/nuv/skills/util ~/.codex/skills/util
 The skill tells Claude to:
 - Name the tool verb-first in kebab-case.
 - Put it where you said, or under `tools/` when it operates on the current repo, or ask you where it belongs.
-- For a single file, write the PEP 723 header, add dependencies with `uv add --script`, and run it with `uv run --script`.
+- For a single file, run `nuv new <name> --at <path>.py`, add dependencies with `uv add --script`, and run it with `uv run --script`.
 - For a project, run `nuv new` (falling back to `uvx nuv@latest`), then follow the generated `AGENTS.md`.
 - Finish only when pytest, ruff, and ty are green.
 
 ## Quality out of the box
 
-Every generated project ships with these tools configured and green:
+Every generated project (all archetypes except `script`) ships with these tools configured and green:
 
 | Tool | Config |
 |---|---|
@@ -355,7 +354,7 @@ Every generated project ships with these tools configured and green:
 | ruff | lint + format |
 | ty | type checking |
 
-By default, `nuv new` logs the command you can run to install the generated project as a tool:
+By default, `nuv new` logs the next command. For a script it is `uv run --script <path>`. For a project it installs the tool:
 
 ```bash
 uv tool install --editable <project-path>

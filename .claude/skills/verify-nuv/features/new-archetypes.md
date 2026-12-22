@@ -2,7 +2,7 @@
 
 `nuv new <name> --archetype <archetype>` creates a project with the layout, dependencies, and
 default Python version of that archetype. The archetypes are `script` (default, see
-[Create a script project](./new-script.md)), `util`, `fastapi`, `polars`, `ds`, and `spark`.
+[Create a script](./new-script.md)), `util`, `fastapi`, `polars`, `ds`, and `spark`.
 Each generated project must pass its own gates and its entry point must run.
 
 ## Sub-features
@@ -72,4 +72,4 @@ nv in <id>-ty     <dir> -- uv run --frozen ty check
 - The spark tests start a local JVM. Without Java they fail in the session fixture, not in `nuv`.
 - `data/raw` and `data/features` in a `polars` project are empty directories. `find -type f` does not show them. `nv tree` does.
 - The fastapi `main.py` binds `0.0.0.0:8000` by default. `serve-healthz.sh` binds `127.0.0.1` and the given port. Use a different port for each concurrent run.
-- Gate results depend on the newest tool releases at run time. See the first gotcha in [Create a script project](./new-script.md).
+- Gate results depend on the newest tool releases at run time. See the first gotcha in [Create a script](./new-script.md).

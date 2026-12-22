@@ -50,8 +50,8 @@ state, commands, and observable proof.
 
 ## Features
 
-- [Create a script project](./new-script.md) covers the default `nuv new <name>` journey: tree,
-  Python version, green gates, and a runnable `main.py`.
+- [Create a script](./new-script.md) covers the default `nuv new <name>` journey: one file,
+  lint and type checks, and a run through its shebang.
 - [Create a project from each archetype](./new-archetypes.md) covers `--archetype` for `util`,
   `fastapi`, `polars`, `ds`, and `spark`.
 - [Options of `nuv new`](./new-options.md) covers `--at`, `--python-version`, `--install`, and

@@ -8,7 +8,9 @@
   in `commands/new.py`, not in a click callback.
 - `run_new()` is the single orchestrator: validate name → resolve target →
   `mkdir` → `scaffold_files()` → `uv sync` → optional tool install.
-- `scaffold_files()` writes the five shared files (`.python-version`,
+  `script` is the exception: the target is one file. `run_new()` creates it
+  exclusively, writes it, and runs no `uv` command.
+- For project archetypes, `scaffold_files()` writes the five shared files (`.python-version`,
   `.gitignore`, `pyproject.toml`, `README.md`, `main.py`) plus `tests/`, then
   dispatches to one `_scaffold_<archetype>()` helper. `util` is the exception:
   it is src-layout only (`uv_build`), so it gets no root `main.py`.

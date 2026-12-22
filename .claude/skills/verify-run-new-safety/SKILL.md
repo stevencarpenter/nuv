@@ -6,7 +6,7 @@ description: Check that `nuv new` (`run_new` in `src/nuv/commands/new.py`) canno
 # Verify the data safety of `nuv new`
 
 `run_new` holds the only destructive call in this repo: `shutil.rmtree(target)` at
-`src/nuv/commands/new.py:485`. Unit tests cover a few examples of the failure path with a mocked
+`src/nuv/commands/new.py:531`. Unit tests cover a few examples of the failure path with a mocked
 `uv`. This check covers every case in a stated scope.
 
 ## The promise and the harm
@@ -34,11 +34,11 @@ Coverage record. The check describes this code at sync commit **`e6b2e65`**.
 
 | Code in `src/nuv/commands/new.py` | What the check depends on |
 | --- | --- |
-| `run_new` (line 452) | The order validate, `resolve_target`, `target.mkdir(parents=True)`, `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install`. The `except (ValueError, RuntimeError, OSError)` clause and its `shutil.rmtree` condition. |
-| `resolve_target` (line 445) | The refusal when the target path exists, for the default path and for `--at`. |
-| `scaffold_files` (line 218) and every `_scaffold_*` function | Every `Path.mkdir` and `Path.write_text` call is one step. |
-| `write_with_trailing_newline` (line 87), `render_template` (line 56) | Every `Path.write_text` and `Path.read_text` call is one step. |
-| `run_uv_sync` (line 414), `run_tool_install` (line 426) | Every `shutil.which` and `subprocess.run` call is one step. |
+| `run_new` (line 481) | The order validate, `resolve_target`, create (`mkdir`, or `touch(exist_ok=False)` for `script`), `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install` (projects only). The `except (ValueError, RuntimeError, OSError)` clause and its cleanup condition (`shutil.rmtree`, or `unlink` for `script`). |
+| `resolve_target` (line 456) | The refusal when the target path exists, for the default path and for `--at`. |
+| `scaffold_files` (line 221) and every `_scaffold_*` function | Every `Path.mkdir`, `Path.touch`, `Path.write_text`, and `Path.chmod` call is one step. |
+| `write_with_trailing_newline` (line 90), `render_template` (line 59) | Every `Path.write_text` and `Path.read_text` call is one step. |
+| `run_uv_sync` (line 425), `run_tool_install` (line 437) | Every `shutil.which` and `subprocess.run` call is one step. |
 | `ARCHETYPES`, `INSTALL_MODES` | The check enumerates both tuples. A new archetype or mode is included without an edit. |
 
 To see whether the covered code changed since the sync commit:
@@ -65,7 +65,7 @@ uv run --frozen python .claude/skills/verify-run-new-safety/check_run_new_safety
 ```
 
 - The first command is the check. It took 48 seconds on an 18-core Mac and runs about
-  24,000 cases. With one core it takes about 4 minutes.
+  22,000 cases. With one core it takes about 4 minutes.
 - The second command proves that the check can fail. It applies five broken variants of
   `new.py` in memory, one for each property, and requires a new violation of that property from
   each. It takes about 3 seconds. It does not edit `new.py`.
@@ -140,13 +140,13 @@ The check is wrong, not the code, in these cases:
 The current code breaks `CLEAN` in two ways. The check reports both on every run. Neither one
 loses user data. Product code was not changed.
 
-- **`F1-new-parents-remain`** (1,962 cases). `nuv new demo-app --at deep/nested/demo-app` where
-  `deep` does not exist. `target.mkdir(parents=True)` at `new.py:472` creates `deep` and
-  `deep/nested`. A later step fails. `run_new` removes only `target` at `new.py:485`, so the
+- **`F1-new-parents-remain`** (1,808 cases). `nuv new demo-app --at deep/nested/demo-app` where
+  `deep` does not exist. `target.mkdir(parents=True)` at `new.py:510` creates `deep` and
+  `deep/nested`. A later step fails. `run_new` removes only `target` at `new.py:531`, so the
   empty directories `deep` and `deep/nested` remain. When the failure is in the `mkdir` of a
   parent, `created_target` is still false and nothing is removed.
-- **`F2-uncaught-exception-keeps-target`** (4,536 cases). A step raises an exception that the
-  `except` clause at `new.py:483` does not name, for example `KeyboardInterrupt` when the user
+- **`F2-uncaught-exception-keeps-target`** (4,179 cases). A step raises an exception that the
+  `except` clause at `new.py:525` does not name, for example `KeyboardInterrupt` when the user
   presses Ctrl-C during `uv sync`, or `KeyError` from a bad placeholder in a template.
   `run_new` does not return. The partial target remains although `--keep-on-failure` was not
   given, and the next `nuv new` with the same name is refused with `Directory already exists`.
@@ -168,7 +168,9 @@ filesystem:
   type that `run_new` does not catch (`KeyError`), `uv` missing from `PATH`, a non-zero exit of
   `uv sync` or `uv tool install`, and `KeyboardInterrupt` at a subprocess step.
 
-Atomicity rules. One step is one call of `Path.mkdir`, `Path.write_text`, `Path.read_text`,
+For `script`, the target is the file `demo-app.py`, and `--install editable` must be refused.
+
+Atomicity rules. One step is one call of `Path.mkdir`, `Path.touch`, `Path.chmod`, `Path.write_text`, `Path.read_text`,
 `shutil.which`, or `subprocess.run`. A fault replaces the call, so the call has no effect,
 except for the partial-write fault. `mkdir(parents=True)` shows as several steps because pathlib
 calls `mkdir` once for each missing parent. At most one fault occurs in a run.
