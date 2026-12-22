@@ -6,16 +6,21 @@ on:
   pull_request:
     branches: [main]
 
+# Protect this repo from new releases: uv ignores packages published in the last 2 days.
+env:
+  UV_EXCLUDE_NEWER: "2 days"
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
+          version: "0.14.0"
           enable-cache: true
 
       - name: Sync dependencies
@@ -36,12 +41,13 @@ jobs:
       matrix:
         python-version: ["3.11", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
+          version: "0.14.0"
           enable-cache: true
 
       - name: Sync dependencies
@@ -66,7 +72,7 @@ jobs:
 
       - name: Set up Java (required by PySpark)
         if: matrix.python-version == '3.14'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
@@ -95,9 +101,48 @@ jobs:
           uv run --frozen nuv new polars-smoke --at /tmp/polars-smoke --archetype polars
           cd /tmp/polars-smoke && uv sync --frozen && uv run --frozen pytest && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check
 
+      - name: Integration smoke test (cli)
+        if: matrix.python-version == '3.14'
+        run: |
+          uv run --frozen nuv new cli-smoke --at /tmp/cli-smoke --archetype cli
+          cd /tmp/cli-smoke && uv sync --frozen && uv run --frozen pytest && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check && uv build
+
+      - name: Integration smoke test (mcp)
+        if: matrix.python-version == '3.14'
+        run: |
+          uv run --frozen nuv new mcp-smoke --at /tmp/mcp-smoke --archetype mcp
+          cd /tmp/mcp-smoke && uv sync --frozen && uv run --frozen pytest && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check && uv build
+
+      - name: Integration smoke test (lib)
+        if: matrix.python-version == '3.14'
+        run: |
+          uv run --frozen nuv new lib-smoke --at /tmp/lib-smoke --archetype lib
+          cd /tmp/lib-smoke && uv sync --frozen && uv run --frozen pytest && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check && uv build
+
+      - name: Integration smoke test (fastapi --db)
+        if: matrix.python-version == '3.14'
+        run: |
+          uv run --frozen nuv new db-smoke --at /tmp/db-smoke --archetype fastapi --db
+          cd /tmp/db-smoke && uv sync --frozen && uv run --frozen pytest && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check
+
       - name: Build wheel for distribution smoke tests
         if: matrix.python-version == '3.14'
         run: uv build
+
+      - name: Every template ships in the wheel
+        if: matrix.python-version == '3.14'
+        run: |
+          python - <<'PY'
+          import glob
+          import zipfile
+
+          (wheel,) = glob.glob("dist/*.whl")
+          shipped = {name for name in zipfile.ZipFile(wheel).namelist() if name.endswith(".tpl")}
+          source = {path.removeprefix("src/") for path in glob.glob("src/nuv/**/*.tpl", recursive=True)}
+          missing = sorted(source - shipped)
+          if missing or not source:
+              raise SystemExit(f"missing from the wheel: {missing}")
+          PY
 
       - name: Tool install smoke test from wheel
         if: matrix.python-version == '3.14'

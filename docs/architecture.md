@@ -12,8 +12,8 @@
   exclusively, writes it, and runs no `uv` command.
 - For project archetypes, `scaffold_files()` writes the five shared files (`.python-version`,
   `.gitignore`, `pyproject.toml`, `README.md`, `main.py`) plus `tests/`, then
-  dispatches to one `_scaffold_<archetype>()` helper. `util` is the exception:
-  it is src-layout only (`uv_build`), so it gets no root `main.py`.
+  dispatches to one `_scaffold_<archetype>()` helper. The archetypes in
+  `SRC_ONLY_ARCHETYPES` use `uv_build` and get no root `main.py`.
 
 ## Template contract
 
@@ -55,15 +55,15 @@ directory it created unless `--keep-on-failure` was passed.
 
 ## Landmines
 
-**The archetype list is duplicated, and nothing tests that the copies agree:**
+**Two lists must agree:**
 
-- `ARCHETYPES` in `src/nuv/cli.py` — drives the `--archetype` click choices.
-- `VALID_ARCHETYPES` in `src/nuv/commands/new.py` — drives the runtime guard.
+- `ARCHETYPES` in `src/nuv/commands/new.py` — drives the `--archetype` click
+  choices and the runtime guard.
 - `DEFAULT_PYTHON_VERSIONS` in `commands/new.py` — a missing entry silently
   falls back to 3.14 rather than failing.
 
 **`scaffold_files()` has a catch-all `match` arm.** `case _:` routes to
-`_scaffold_fastapi`, so an archetype added to `VALID_ARCHETYPES` without its own
+`_scaffold_fastapi`, so an archetype added to `ARCHETYPES` without its own
 explicit `case` is silently handed to the FastAPI scaffolder. Observed
 behaviour: the five shared files get written, then rendering dies with
 `FileNotFoundError: Template not found: <archetype>/init.py.tpl` — an error

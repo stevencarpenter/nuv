@@ -36,10 +36,7 @@ failing — never treat a passing `just lint` as evidence a gate is green.
 - ruff: `line-length = 180`, `target-version = "py311"`, lint select
   `E, F, I, UP, B, SIM`. The wide line length is deliberate; do not reflow code
   to a narrower width.
-- Coverage: branch coverage with `--cov-fail-under=92`.
-  (`.github/copilot-instructions.md` claims 100% — that is stale. 92 is the
-  enforced number.)
-- Type checker is `ty`. Not mypy, not pyright. It runs against `src/` only.
+- Coverage: branch coverage with `--cov-fail-under=92`.- Type checker is `ty`. Not mypy, not pyright. It runs against `src/` only.
 - nuv's runtime dependency set is exactly `click`. Adding one means updating
   `pyproject.toml` **and** `uv.lock`. Dependencies belonging to an archetype
   live in that archetype's `pyproject.toml.tpl`, never in nuv's.

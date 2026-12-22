@@ -62,12 +62,19 @@ nv in <id>-ty     <dir> -- uv run --frozen ty check
 - **spark: run.** Run `nv in arch-spark-run spark-demo -- uv run --frozen python main.py --help`. Exit code `0` and stdout shows the options `--env`, `--job`, and `--log-level`.
 - **Proof.** For each archetype that you drove, report the `-create`, `-tree`, gate, and run evidence files from `.artifacts/verify-nuv/<run-id>/`. Name each archetype that you did not drive.
 
+## cli, mcp, lib, and fastapi --db
+
+- **Create.** Run `nv nuv arch-cli -- new cli-demo --archetype cli`, `nv nuv arch-mcp -- new mcp-demo --archetype mcp`, `nv nuv arch-lib -- new lib-demo --archetype lib`, and `nv nuv arch-db -- new db-demo --archetype fastapi --db`. Each exits `0`.
+- **Gates.** In each directory, run `uv run --frozen pytest`, `ruff check .`, `ruff format --check .`, and `ty check` with `nv in <label> <dir> -- uv run --frozen ...`. All exit `0`.
+- **cli: run.** `uv run --frozen cli-demo greet x` prints `hello, x`.
+- **lib: install.** `nv nuv arch-lib-editable --expect 1 -- new other-lib --archetype lib --install editable` creates nothing.
+- **db: migrate.** `uv run --frozen alembic upgrade head` exits `0`.
+
 ## Gotchas
 
 - Known failure at commit `e6b2e65` with ty 0.0.104: `uv run --frozen ty check` in a `fastapi` project exits `1`. It reports `warning[deprecated]` for `@asynccontextmanager` at `src/<module>/app.py:13`. Report it as a failure until the template changes.
 - Known failure at commit `e6b2e65` with ruff 0.17.5: `uv run --frozen ruff format --check .` in a `spark` project exits `1`. It would reformat `src/<module>/session.py` and `tests/conftest.py`. Report it as a failure until the template changes.
 - CI (`.github/workflows/ci.yml`) runs only pytest for `fastapi` and `spark`, so CI does not show these two failures.
-- `README.md` in the repo gives default Python `3.13` for `fastapi` and `3.14` for `polars`. The CLI help and the generated `.python-version` give `3.14` for `fastapi` and `3.13` for `polars`. Assert the generated file.
 - The first `spark` sync on a cold uv cache downloads PySpark and can take minutes. With a warm cache, `new` took about 20 seconds and the spark tests about 10 seconds.
 - The spark tests start a local JVM. Without Java they fail in the session fixture, not in `nuv`.
 - `data/raw` and `data/features` in a `polars` project are empty directories. `find -type f` does not show them. `nv tree` does.

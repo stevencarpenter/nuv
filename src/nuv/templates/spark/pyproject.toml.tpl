@@ -5,8 +5,8 @@ description = ""
 readme = "README.md"
 requires-python = ">={python_version}"
 dependencies = [
-    "click>=8.4.1",
-    "pyspark>=4.1.2,<5",
+    "click>=8.5.1",
+    "pyspark>=4.3.0,<5",
 ]
 
 [project.scripts]
@@ -15,14 +15,14 @@ dependencies = [
 [dependency-groups]
 dev = [
     "chispa>=0.12.0",
-    "pytest>=9.0.3",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.15.15",
-    "ty>=0.0.43",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
 notebooks = [
-    "jupyterlab>=4.5.7",
-    "marimo>=0.23.8",
+    "jupyterlab>=4.7.0",
+    "marimo>=0.26.1",
 ]
 
 [tool.uv]
@@ -55,5 +55,5 @@ packages = ["src/{module_name}"]
 include = ["main.py", "_logging.py"]
 
 [build-system]
-requires = ["hatchling>=1.29.0"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"

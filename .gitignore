@@ -616,6 +616,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+# The `lib` archetype templates are source, not a build directory.
+!src/nuv/templates/lib/
 lib64/
 parts/
 sdist/
@@ -825,3 +827,4 @@ nltk_data/
 .env.*
 !.env.example
 .codegraph/
+.artifacts/

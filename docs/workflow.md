@@ -2,7 +2,7 @@
 
 ## Definition of done
 
-All four gates in `40-nuv-stack.md` pass, run in the non-mutating CI form.
+All four gates in [`stack.md`](stack.md) pass, run in the non-mutating CI form.
 
 Generator changes carry a second, higher bar: **the generated project must be
 green too.** Asserting on rendered strings in `tests/test_new.py` proves the
@@ -22,13 +22,13 @@ scaffold has been created and its own suite has passed.
    ```
 3. If the change touched a `pyproject.toml.tpl`, `dockerfile.tpl`, or
    `readme.md.tpl`, read the rendered output. Brace-escaping mistakes
-   (`50-nuv-architecture.md`) surface nowhere else.
+   (see [`architecture.md`](architecture.md)) surface nowhere else.
 
 ## Adding an archetype — all eight, or it is not done
 
 1. `src/nuv/templates/<archetype>/` with its `.tpl` files.
-2. `ARCHETYPES` in `src/nuv/cli.py`.
-3. `VALID_ARCHETYPES` in `src/nuv/commands/new.py`.
+2. `ARCHETYPES` in `src/nuv/commands/new.py`. `cli.py` imports it.
+3. `SRC_ONLY_ARCHETYPES` and `NO_TOOL_ARCHETYPES` there, when they apply.
 4. A `DEFAULT_PYTHON_VERSIONS` entry.
 5. A `_scaffold_<archetype>()` helper **and** an explicit `case` arm in
    `scaffold_files()` — the catch-all arm is FastAPI.
@@ -36,7 +36,7 @@ scaffold has been created and its own suite has passed.
 7. A scaffold smoke-test step in `.github/workflows/ci.yml`.
 8. A `### <archetype>` section under `## Archetypes` in `README.md`.
 
-All six archetypes are wired through all eight points. Copy `ds` or `polars` as
+Every archetype is wired through these points. Copy `ds` or `polars` as
 the reference — their CI steps run the generated project's `ruff check`,
 `ruff format --check`, and `ty check` alongside its tests, which is the standard
 a new archetype must meet.
@@ -72,18 +72,26 @@ module-level helpers, `tmp_path` / `caplog` / `monkeypatch` fixtures, and
 - Work on a branch and merge through a PR — history is `summary (#NN)`. Do not
   commit directly to `main`.
 - CI must be green to merge: lint and type check on 3.14; tests on 3.11 and
-  3.14; scaffold smoke tests for all six archetypes; and wheel install checks.
+  3.14; scaffold smoke tests for the archetypes; and wheel checks.
 
 ## Packaging changes need their own proof
 
-The CI wheel smoke test only runs `nuv --help`, which passes even if no `.tpl`
-file shipped. If a change touches the hatch `include`/`packages` config or moves
+CI checks that every `.tpl` file is in the wheel. It does not scaffold every
+archetype from the wheel. `nuv --help` reads no template. If a change touches the hatch `include`/`packages` config or moves
 template files, prove it by scaffolding **from the built wheel**, not the source
 tree:
 
 ```
 uv build && uvx --from dist/*.whl nuv new wheelcheck --at /tmp/wheelcheck --archetype <archetype>
 ```
+
+## Versions
+
+- The CI and publish workflows set `UV_EXCLUDE_NEWER`, so uv ignores very new
+  releases there. A dependency floor inside that window fails CI. Generated
+  projects do not get the setting.
+- The workflows pin actions to commit SHAs. When you update a pin, update the
+  `lib` publish template too.
 
 ## Hygiene
 

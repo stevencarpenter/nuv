@@ -40,4 +40,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except click.exceptions.ClickException as exc:
         exc.show()
         return exc.exit_code
+    except click.exceptions.Abort:  # Ctrl-C, end of input, or a declined confirmation
+        click.echo("Aborted!", err=True)
+        return 1
     return result if isinstance(result, int) else 0

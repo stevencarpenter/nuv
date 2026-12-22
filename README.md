@@ -41,6 +41,10 @@ nuv new <name> --archetype fastapi          # FastAPI + Granian + Docker
 nuv new <name> --archetype polars           # Polars + DuckDB + Delta Lake for local data work
 nuv new <name> --archetype ds               # Data science: thin core + commented DS/ML/LLM catalog
 nuv new <name> --archetype util             # Lean reusable utility (uv_build, agent-ready) for scripts, migrations, remediations
+nuv new <name> --archetype cli              # packaged CLI with click subcommands
+nuv new <name> --archetype mcp              # MCP server over stdio
+nuv new <name> --archetype lib              # typed library with a PyPI publish workflow
+nuv new <name> --archetype fastapi --db     # FastAPI + SQLAlchemy + Alembic
 nuv new <name> --python-version 3.13        # override default Python version
 nuv new <name> --install none               # print no follow-up command (projects: skip tool install)
 nuv new <name> --install command-only       # log the run or install command (default)
@@ -48,6 +52,8 @@ nuv new <name> --keep-on-failure            # keep generated files if sync/insta
 ```
 
 ## Archetypes
+
+For every archetype except `script`, a name that hides or is hidden by a Python module, such as `calendar` or `tests`, is refused.
 
 ### script (default)
 
@@ -186,7 +192,9 @@ my-api/
     └── test_health.py
 ```
 
-Default Python version: 3.13 (Delta Lake wheel compatibility).
+Default Python version: 3.14.
+
+`--db` adds async SQLAlchemy, Alembic with a first migration, an example `/items` route, and a test that fails when the models and migrations differ. SQLite is the local default. Set `DATABASE_URL` for Postgres.
 
 ```bash
 uv run pytest          # passing
@@ -206,6 +214,13 @@ Docker:
 ```bash
 docker build -t my-api .
 docker run -p 8000:8000 my-api
+```
+
+With `--db`, the container user cannot write a SQLite file, so set `DATABASE_URL`:
+
+```bash
+docker run --rm -e DATABASE_URL=postgresql+asyncpg://... my-api alembic upgrade head
+docker run -p 8000:8000 -e DATABASE_URL=postgresql+asyncpg://... my-api
 ```
 
 ### polars
@@ -239,7 +254,7 @@ my-pipeline/
     └── explore.py                   # marimo
 ```
 
-Default Python version: 3.14.
+Default Python version: 3.13.
 
 ```bash
 uv run pytest          # passing, ≥90% branch coverage enforced
@@ -320,6 +335,38 @@ uv run marimo edit notebooks/explore_marimo.py # marimo
 
 The generated `.gitignore` is comprehensive for AI/ML work: datasets, model weights and checkpoints (`*.safetensors`, `*.ckpt`, `*.gguf`, ...), experiment-tracking dirs (`mlruns/`, `wandb/`, `lightning_logs/`), notebook and library caches, and `.env` secrets.
 
+### cli
+
+A packaged command line tool with click subcommands, a `src/` layout, and a coverage gate.
+
+```bash
+nuv new my-cli --archetype cli
+cd my-cli && uv run my-cli greet you
+```
+
+Add one module for each subcommand in `src/my_cli/commands/`, then register it in `cli.py`. Default Python version: 3.14.
+
+### mcp
+
+An MCP server over stdio, built on the official `mcp` SDK, with one typed tool and tests that use the SDK client.
+
+```bash
+nuv new my-server --archetype mcp
+cd my-server && claude mcp add my-server -- uv run --directory "$PWD" my-server
+```
+
+Default Python version: 3.14.
+
+### lib
+
+A typed library with `py.typed`, a public API in `__init__.py`, and a GitHub workflow that publishes to PyPI on a `v*` tag. It has no command, so `--install editable` is rejected and nuv prints the `uv add --editable` command.
+
+```bash
+nuv new my-lib --archetype lib
+```
+
+Default Python version: 3.12, which is also the minimum that the library declares.
+
 ## Claude Code plugin
 
 This repo is also a Claude Code plugin marketplace. The `nuv` plugin adds one skill, `/nuv:util`. Claude invokes it on its own when it's about to write Python outside an existing project. The skill routes the script to the smallest tier that gives it a pinned environment: an inline `uv run --with` for a one-off, a single file with a PEP 723 header run by `uv run --script`, or a `util` project from `nuv new --archetype util` when it needs tests or changes real systems. No loose `.py` file is left behind.
@@ -354,7 +401,7 @@ Every generated project (all archetypes except `script`) ships with these tools 
 | ruff | lint + format |
 | ty | type checking |
 
-By default, `nuv new` logs the next command. For a script it is `uv run --script <path>`. For a project it installs the tool:
+By default, `nuv new` logs the next command and does not run it. For a script it is `uv run --script <path>`. For `lib` it is `uv add --editable <project-path>`. For any other project it installs the tool:
 
 ```bash
 uv tool install --editable <project-path>

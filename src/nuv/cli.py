@@ -54,7 +54,7 @@ def cli(ctx: click.Context, log_level: str) -> None:
     default=None,
     metavar="VERSION",
     callback=_validate_python_version,
-    help="Python version (default depends on archetype — script=3.14, spark=3.13, fastapi=3.14, polars=3.13, ds=3.13, util=3.14). Must be MAJOR.MINOR format.",
+    help="Python version (default depends on archetype — script=3.14, spark=3.13, fastapi=3.14, polars=3.13, ds=3.13, util=3.14, cli=3.14, mcp=3.14, lib=3.12). MAJOR.MINOR.",
 )
 @click.option(
     "--install",
@@ -63,12 +63,13 @@ def cli(ctx: click.Context, log_level: str) -> None:
     show_default=True,
     type=click.Choice(INSTALL_MODES),
     help=(
-        "Install behavior. script has no install step and rejects editable. "
+        "Install behavior. script and lib have no tool to install and reject editable. "
         "editable: run `uv tool install --editable`; "
         "none: skip tool installation; "
         "command-only: log the next command (install, or run for script) without running it."
     ),
 )
+@click.option("--db", "db", is_flag=True, default=False, help="fastapi only: add SQLAlchemy, Alembic, and an example model and route.")
 @click.option(
     "--keep-on-failure",
     "keep_on_failure",
@@ -85,6 +86,7 @@ def new_cmd(
     python_version: str | None,
     install_mode: str,
     keep_on_failure: bool,
+    db: bool,
 ) -> None:
     from nuv.commands.new import run_new
 
@@ -96,6 +98,7 @@ def new_cmd(
             python_version=python_version,
             install_mode=install_mode,
             keep_on_failure=keep_on_failure,
+            db=db,
         )
     except Exception as exc:
         click.echo("ERROR unexpected failure", err=True)
@@ -112,4 +115,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except click.exceptions.UsageError as exc:
         exc.show()
         raise SystemExit(exc.exit_code) from exc
+    except click.exceptions.Abort:  # Ctrl-C while the command runs
+        click.echo("Aborted!", err=True)
+        return 1
     return result if isinstance(result, int) else 0

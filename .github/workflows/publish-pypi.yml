@@ -6,11 +6,22 @@ on:
       - "v*"
   workflow_dispatch:
 
+# Actions are pinned to commit SHAs, because a tag can move.
+permissions: {}
+
+# Protect this repo from new releases: uv ignores packages published in the last 2 days.
+env:
+  UV_EXCLUDE_NEWER: "2 days"
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Validate semver version and tag match
         if: github.ref_type == 'tag'
@@ -34,18 +45,20 @@ jobs:
           PY
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
+          version: "0.14.0"
+          enable-cache: false # a release build must not restore a shared cache
 
       - name: Build distributions
         run: uv build
 
       - name: Validate distributions
-        run: uvx twine check dist/*
+        run: uvx twine@7.0.0 check dist/*
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/*
@@ -62,13 +75,13 @@ jobs:
       url: https://pypi.org/p/nuv
     steps:
       - name: Download built artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
 
       - name: Publish package distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   github-release:
     needs: publish

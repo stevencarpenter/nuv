@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">={python_version}"
 # Lean on purpose: click is the only runtime dependency. `uv add <pkg>` as the tool grows.
 dependencies = [
-    "click>=8.5.0",
+    "click>=8.5.1",
 ]
 
 [project.scripts]
@@ -14,9 +14,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1",
-    "ruff>=0.17.3",
-    "ty>=0.0.92",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
 
 [tool.uv]
@@ -33,5 +33,5 @@ line-length = 180
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [build-system]
-requires = ["uv_build>=0.13.6,<0.14.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
