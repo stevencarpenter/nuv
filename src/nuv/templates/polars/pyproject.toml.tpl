@@ -5,12 +5,12 @@ description = ""
 readme = "README.md"
 requires-python = ">={python_version}"
 dependencies = [
-    "polars>=1.41.2",
-    "pyarrow>=24.0.0",
-    "duckdb>=1.5.3",
-    "deltalake>=1.6.0",
-    "pydantic-settings>=2.14.1",
-    "click>=8.4.1",
+    "polars>=2.2.0",
+    "pyarrow>=26.0.1",
+    "duckdb>=2.0.1",
+    "deltalake>=1.7.0",
+    "pydantic-settings>=2.16.4",
+    "click>=8.5.1",
 ]
 
 [project.scripts]
@@ -18,13 +18,13 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest>=9.0.3",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.15.15",
-    "ty>=0.0.43",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
 notebooks = [
-    "marimo>=0.23.8",
+    "marimo>=0.26.1",
 ]
 
 [tool.uv]
@@ -57,5 +57,5 @@ packages = ["src/{module_name}"]
 include = ["main.py"]
 
 [build-system]
-requires = ["hatchling>=1.29.0"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"

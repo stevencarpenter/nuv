@@ -21,6 +21,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
       # PyPI never lets you reuse a version, so stop when the tag and the version differ.
       - run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
       - run: uv sync --locked

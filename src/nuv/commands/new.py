@@ -35,12 +35,12 @@ _TEMPLATES_ROOT = Path(__file__).parent.parent / "templates"
 DEFAULT_PYTHON_VERSION = "3.14"
 DEFAULT_PYTHON_VERSIONS = {"script": "3.14", "spark": "3.13", "fastapi": "3.14", "polars": "3.13", "ds": "3.13", "util": "3.14", "cli": "3.14", "mcp": "3.14", "lib": "3.12"}
 UV_DOCKER_IMAGES = {
-    "3.13": "ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca",
-    "3.14": "ghcr.io/astral-sh/uv:python3.14-bookworm-slim@sha256:7cf77f594be8042dab6daa9fe326f90962252268b4f120a7f5dccce4d947e6c1",
+    "3.13": "ghcr.io/astral-sh/uv:0.14.0-python3.13-trixie-slim@sha256:c6596cb2d83b5631eadfed47fc0e764ff04410627982464a773739d93a8a23a6",
+    "3.14": "ghcr.io/astral-sh/uv:0.14.0-python3.14-trixie-slim@sha256:e77ac878fd4efce2e1def4c187ce5c96b81ad57ef7a744adb29e668650479e02",
 }
 PYTHON_DOCKER_IMAGES = {
-    "3.13": "python:3.13-slim-bookworm@sha256:e4fa1f978c539608a10cdf74700ac32a3f719dfc6e8b6b6001da82deb36302a2",
-    "3.14": "python:3.14-slim-bookworm@sha256:a9bee15510a364124aa24692899d269835683b883de42f7ebec8c293cf679ccb",
+    "3.13": "python:3.13.18-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534",
+    "3.14": "python:3.14.11-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76",
 }
 
 
@@ -82,8 +82,8 @@ def render_template(
         module_name=module_name,
         python_version=python_version,
         python_version_nodot=python_version.replace(".", ""),
-        uv_docker_image=UV_DOCKER_IMAGES.get(python_version, f"ghcr.io/astral-sh/uv:python{python_version}-bookworm-slim"),
-        python_docker_image=PYTHON_DOCKER_IMAGES.get(python_version, f"python:{python_version}-slim-bookworm"),
+        uv_docker_image=UV_DOCKER_IMAGES.get(python_version, f"ghcr.io/astral-sh/uv:python{python_version}-trixie-slim"),
+        python_docker_image=PYTHON_DOCKER_IMAGES.get(python_version, f"python:{python_version}-slim-trixie"),
     )
 
 

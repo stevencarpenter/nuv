@@ -316,7 +316,7 @@ def test_scaffold_files_script_metadata_declares_python_and_dependencies(tmp_pat
     metadata = content.split("# /// script\n")[1].split("# ///\n")[0]
     parsed = tomllib.loads("".join(line[2:] for line in metadata.splitlines(keepends=True)))
 
-    assert parsed == {"requires-python": ">=3.13", "dependencies": ["click>=8.4.1"]}
+    assert parsed == {"requires-python": ">=3.13", "dependencies": ["click>=8.5.1"]}
 
 
 def test_scaffold_files_script_runs_its_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -705,10 +705,10 @@ def test_scaffold_files_spark_pyproject_has_pyspark(tmp_path: Path) -> None:
     target.mkdir()
     scaffold_files(target, name="my-spark-app", module_name="my_spark_app", archetype="spark", python_version="3.13")
     pyproject = (target / "pyproject.toml").read_text()
-    assert "pyspark>=4.1.2,<5" in pyproject
+    assert "pyspark>=4.3.0,<5" in pyproject
     assert "chispa>=0.12.0" in pyproject
-    assert "jupyterlab>=4.5.7" in pyproject
-    assert "marimo>=0.23.8" in pyproject
+    assert "jupyterlab>=4.7.0" in pyproject
+    assert "marimo>=0.26.1" in pyproject
     assert "py313" in pyproject
     assert 'packages = ["src/my_spark_app"]' in pyproject
     assert 'build-backend = "hatchling.build"' in pyproject
@@ -936,12 +936,12 @@ def test_scaffold_files_fastapi_pyproject_has_deps(tmp_path: Path) -> None:
     target.mkdir()
     scaffold_files(target, name="my-api", module_name="my_api", archetype="fastapi")
     pyproject = (target / "pyproject.toml").read_text()
-    assert "fastapi>=0.136.3" in pyproject
-    assert "granian>=2.7.5" in pyproject
-    assert "pydantic>=2.13.4" in pyproject
-    assert "pydantic-settings>=2.14.1" in pyproject
-    assert "httpx>=0.28.1" in pyproject
-    assert "pytest-asyncio>=1.4.0" in pyproject
+    assert "fastapi>=0.168.3" in pyproject
+    assert "granian>=2.8.10" in pyproject
+    assert "pydantic>=2.14.4" in pyproject
+    assert "pydantic-settings>=2.16.4" in pyproject
+    assert "httpx>=0.29.0" in pyproject
+    assert "pytest-asyncio>=1.5.0" in pyproject
     assert "py314" in pyproject
     assert 'packages = ["src/my_api"]' in pyproject
     assert 'my-api = "my_api.main:main"' in pyproject
@@ -984,7 +984,7 @@ def test_scaffold_files_fastapi_dockerfile_multi_stage(tmp_path: Path) -> None:
     scaffold_files(target, name="my-api", module_name="my_api", archetype="fastapi")
     dockerfile = (target / "Dockerfile").read_text()
     assert "AS builder" in dockerfile
-    assert "python:3.14-slim-bookworm" in dockerfile  # default python_version
+    assert "python:3.14." in dockerfile and "-slim-trixie@sha256:" in dockerfile  # default python_version
     assert "USER app" in dockerfile
     assert "my_api.app:create_app" in dockerfile
     assert "COPY --from=builder /app/src /app/src" in dockerfile
@@ -1157,13 +1157,13 @@ def test_scaffold_files_polars_pyproject_has_deps(tmp_path: Path) -> None:
     target.mkdir()
     scaffold_files(target, name="my-polars-app", module_name="my_polars_app", archetype="polars")
     pyproject = (target / "pyproject.toml").read_text()
-    assert "polars>=1.41.2" in pyproject
-    assert "pyarrow>=24.0.0" in pyproject
-    assert "duckdb>=1.5.3" in pyproject
-    assert "deltalake>=1.6.0" in pyproject
-    assert "pydantic-settings>=2.14.1" in pyproject
-    assert "click>=8.4.1" in pyproject
-    assert "marimo>=0.23.8" in pyproject
+    assert "polars>=2.2.0" in pyproject
+    assert "pyarrow>=26.0.1" in pyproject
+    assert "duckdb>=2.0.1" in pyproject
+    assert "deltalake>=1.7.0" in pyproject
+    assert "pydantic-settings>=2.16.4" in pyproject
+    assert "click>=8.5.1" in pyproject
+    assert "marimo>=0.26.1" in pyproject
     assert "py313" in pyproject
     assert 'packages = ["src/my_polars_app"]' in pyproject
     assert 'build-backend = "hatchling.build"' in pyproject
@@ -1379,19 +1379,19 @@ def test_scaffold_files_ds_pyproject_thin_core_and_catalog(tmp_path: Path) -> No
     pyproject = (target / "pyproject.toml").read_text()
     # thin active core
     assert "numpy>=2.4.6" in pyproject
-    assert "pandas>=3.0.3" in pyproject
-    assert "pyarrow>=24.0.0" in pyproject
-    assert "click>=8.4.1" in pyproject
+    assert "pandas>=3.1.2" in pyproject
+    assert "pyarrow>=26.0.1" in pyproject
+    assert "click>=8.5.1" in pyproject
     # commented catalog — present but off by default
     assert '#   "torch>=' in pyproject
     assert '#   "transformers>=' in pyproject
     assert '#   "scikit-learn>=' in pyproject
     assert '#   "jax>=' in pyproject
     # notebooks group covers Jupyter + IPython + marimo
-    assert "jupyterlab>=4.5.7" in pyproject
-    assert "ipykernel>=7.2.0" in pyproject
-    assert "marimo>=0.23.8" in pyproject
-    assert "ty>=0.0.43" in pyproject
+    assert "jupyterlab>=4.7.0" in pyproject
+    assert "ipykernel>=7.4.0" in pyproject
+    assert "marimo>=0.26.1" in pyproject
+    assert "ty>=1.5.0" in pyproject
     assert "py313" in pyproject
     assert 'packages = ["src/my_ds_app"]' in pyproject
     assert 'build-backend = "hatchling.build"' in pyproject
@@ -1547,15 +1547,15 @@ def test_scaffold_files_util_creates_expected_files(tmp_path: Path) -> None:
 def test_scaffold_files_util_pyproject_uses_uv_build(tmp_path: Path) -> None:
     pyproject = (_scaffold_util(tmp_path) / "pyproject.toml").read_text()
 
-    assert 'requires = ["uv_build>=0.13.6,<0.14.0"]' in pyproject
+    assert 'requires = ["uv_build>=0.14.0,<0.15.0"]' in pyproject
     assert 'build-backend = "uv_build"' in pyproject
     assert "hatchling" not in pyproject
     assert 'module-name = "my_util"' in pyproject
     assert 'my-util = "my_util.main:main"' in pyproject
-    assert '"click>=8.5.0"' in pyproject
-    assert '"ruff>=0.17.3"' in pyproject
-    assert '"ty>=0.0.92"' in pyproject
-    assert '"pytest>=9.1.1"' in pyproject
+    assert '"click>=8.5.1"' in pyproject
+    assert '"ruff>=0.17.8"' in pyproject
+    assert '"ty>=1.5.0"' in pyproject
+    assert '"pytest>=9.2.0"' in pyproject
     assert "pytest-cov" not in pyproject
     assert 'target-version = "py314"' in pyproject
 

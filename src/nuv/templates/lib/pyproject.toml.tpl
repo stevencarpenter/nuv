@@ -8,10 +8,10 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.17.3",
-    "ty>=0.0.92",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
 
 [tool.uv]

@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">={python_version}"
 # dependencies = [
-#     "click>=8.4.1",
+#     "click>=8.5.1",
 # ]
 # ///
 """{name}."""

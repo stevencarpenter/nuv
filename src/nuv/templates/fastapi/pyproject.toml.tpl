@@ -5,11 +5,11 @@ description = ""
 readme = "README.md"
 requires-python = ">={python_version}"
 dependencies = [
-    "click>=8.4.1",
-    "fastapi>=0.136.3",
-    "granian>=2.7.5",
-    "pydantic>=2.13.4",
-    "pydantic-settings>=2.14.1",
+    "click>=8.5.1",
+    "fastapi>=0.168.3",
+    "granian>=2.8.10",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
 ]
 
 [project.scripts]
@@ -17,12 +17,12 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
-    "pytest>=9.0.3",
-    "pytest-asyncio>=1.4.0",
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.15.15",
-    "ty>=0.0.43",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
 
 [tool.uv]
@@ -50,5 +50,5 @@ packages = ["src/{module_name}"]
 include = ["main.py"]
 
 [build-system]
-requires = ["hatchling>=1.29.0"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
