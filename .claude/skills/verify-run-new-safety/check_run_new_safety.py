@@ -59,6 +59,8 @@ CREATABLE = ("absent", "missing-parents", "parent-is-symlink")
 FAULTS = {
     "mkdir": ("oserror", "unexpected"),
     "write_text": ("oserror", "oserror-after-partial-write", "unexpected"),
+    "touch": ("oserror", "unexpected"),
+    "chmod": ("oserror", "unexpected"),
     "read_text": ("oserror", "unexpected"),
     "which": ("uv-missing", "unexpected"),
     "subprocess.run": ("exit-1", "oserror", "unexpected", "interrupt"),
@@ -175,7 +177,11 @@ def _raise_fault(fault: str | None) -> None:
     raise AssertionError(f"unknown fault {fault!r}")
 
 
-def build_sandbox(root: Path, prestate: str) -> Path:
+def target_name(archetype: str) -> str:
+    return f"{NAME}.py" if archetype == "script" else NAME
+
+
+def build_sandbox(root: Path, prestate: str, name: str) -> Path:
     """Create fixed surroundings plus the pre-state. Return the target path."""
     work, outside = root / "work", root / "outside"
     (work / "other").mkdir(parents=True)
@@ -184,12 +190,12 @@ def build_sandbox(root: Path, prestate: str) -> Path:
     (outside / "real-dir").mkdir(parents=True)
     (outside / "real-dir" / "inner.txt").write_text("inner\n")
     (outside / "real-file.txt").write_text("real\n")
-    target = work / NAME
+    target = work / name
     if prestate == "missing-parents":
-        target = work / "deep" / "nested" / NAME
+        target = work / "deep" / "nested" / name
     elif prestate == "parent-is-symlink":
         (work / "linked").symlink_to(outside / "real-dir")
-        target = work / "linked" / NAME
+        target = work / "linked" / name
     elif prestate == "empty-dir":
         target.mkdir()
     elif prestate == "dir-with-files":
@@ -205,7 +211,7 @@ def build_sandbox(root: Path, prestate: str) -> Path:
     elif prestate == "dangling-symlink":
         target.symlink_to(outside / "missing")
     elif prestate == "parent-is-file":
-        target = work / "keep.txt" / NAME
+        target = work / "keep.txt" / name
     elif prestate != "absent":
         raise AssertionError(prestate)
     return target
@@ -243,6 +249,7 @@ def snapshot(root: Path) -> dict[str, tuple]:
 def instrumented(steps: Steps, root: Path) -> Generator[None]:
     """Count every filesystem and subprocess step of run_new, and fail the chosen one."""
     real_mkdir, real_write, real_read = Path.mkdir, Path.write_text, Path.read_text
+    real_touch, real_chmod = Path.touch, Path.chmod
 
     def rel(path: Path) -> str:
         return os.path.relpath(os.path.abspath(path), root)
@@ -269,6 +276,17 @@ def instrumented(steps: Steps, root: Path) -> Generator[None]:
         steps.made.add(real(self))
         return written
 
+    def touch(self: Path, *args, **kwargs):
+        if steps.hit("touch", rel(self)):
+            _raise_fault(steps.fault)
+        real_touch(self, *args, **kwargs)
+        steps.made.add(real(self))
+
+    def chmod(self: Path, *args, **kwargs):
+        if steps.hit("chmod", rel(self)):
+            _raise_fault(steps.fault)
+        real_chmod(self, *args, **kwargs)
+
     def read_text(self: Path, *args, **kwargs):
         if steps.hit("read_text", "templates/" + "/".join(self.parts[-2:])):
             _raise_fault(steps.fault)
@@ -294,6 +312,8 @@ def instrumented(steps: Steps, root: Path) -> Generator[None]:
         patch.object(Path, "mkdir", mkdir),
         patch.object(Path, "write_text", write_text),
         patch.object(Path, "read_text", read_text),
+        patch.object(Path, "touch", touch),
+        patch.object(Path, "chmod", chmod),
         patch.object(shutil, "which", which),
         patch.object(subprocess, "run", run),
     ):
@@ -305,11 +325,12 @@ def run_case(mod: types.ModuleType, case: Case) -> tuple[Steps, tuple[str, objec
     os.makedirs(parent, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="case-", dir=parent)).resolve()
     try:
-        target = build_sandbox(root, case.prestate)
+        name = target_name(case.archetype)
+        target = build_sandbox(root, case.prestate, name)
         work = root / "work"
         at = {"default": None, "at-absolute": str(target), "at-relative": os.path.relpath(target, work)}[case.entry]
         preexisted = os.path.lexists(target)
-        allowed = os.path.join(os.path.realpath(target.parent), NAME)
+        allowed = os.path.join(os.path.realpath(target.parent), name)
         steps = Steps(case.fault_at, case.fault, target=(str(target), allowed))
         # Snapshots are taken outside the instrumented block, so the harness adds no steps.
         pre = snapshot(root)
@@ -397,7 +418,8 @@ def base_cases(mod: types.ModuleType) -> list[Case]:
 def cases_for(mod: types.ModuleType, base: Case) -> Iterator[tuple[Case, Steps, tuple[str, object], list[Violation]]]:
     """The fault-free run of one configuration, then one run for each (step, fault) of it."""
     steps, outcome, found = run_case(mod, base)
-    if base.prestate in CREATABLE and outcome != ("returned", 0):
+    refused = base.archetype == "script" and base.install == "editable"  # a script has no project to install
+    if base.prestate in CREATABLE and outcome != ("returned", 1 if refused else 0):
         found.append(Violation("BASELINE", base, f"a fault-free run did not return 0: {outcome}", [], "", ""))
     yield base, steps, outcome, found
     # The step list of the fault-free run gives the fault positions for this configuration.

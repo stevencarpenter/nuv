@@ -1,7 +1,9 @@
+import contextlib
 import json
 import keyword
 import logging
 import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -235,6 +237,11 @@ def scaffold_files(
         "python_version": python_version,
     }
 
+    if archetype == "script":
+        # A script is one file: `target` is that file, not a directory.
+        _scaffold_script(target, template_vars=template_vars)
+        return
+
     # Shared files
     write_with_trailing_newline(target / ".python-version", python_version)
     write_with_trailing_newline(target / ".gitignore", render_template("gitignore.tpl", **template_vars))
@@ -249,9 +256,6 @@ def scaffold_files(
     write_with_trailing_newline(tests_dir / "__init__.py", "")
 
     match archetype:
-        case "script":
-            write_with_trailing_newline(target / "_logging.py", render_template("_logging.py.tpl", **template_vars))
-            write_with_trailing_newline(tests_dir / "test_main.py", render_template("test_main.py.tpl", **template_vars))
         case "spark":
             _scaffold_spark(target, template_vars=template_vars, name=name, module_name=module_name)
         case "polars":
@@ -262,6 +266,12 @@ def scaffold_files(
             _scaffold_util(target, template_vars=template_vars, module_name=module_name)
         case _:  # fastapi — validated by ARCHETYPES above
             _scaffold_fastapi(target, template_vars=template_vars, module_name=module_name)
+
+
+def _scaffold_script(target: Path, *, template_vars: dict[str, str]) -> None:
+    write_with_trailing_newline(target, render_template("script.py.tpl", **template_vars))
+    mode = target.stat().st_mode
+    target.chmod(mode | ((mode & 0o444) >> 2))  # executable by whoever can read it
 
 
 def _scaffold_spark(
@@ -442,10 +452,11 @@ def run_tool_install(target: Path, *, mode: str) -> None:
     log.info("installed tool in editable mode at %s", target)
 
 
-def resolve_target(name: str, *, at: str | None, cwd: Path) -> Path:
-    target = Path(at) if at else cwd / name
+def resolve_target(name: str, *, at: str | None, cwd: Path, archetype: str = "script") -> Path:
+    is_script = archetype == "script"
+    target = Path(at) if at else cwd / (f"{name}.py" if is_script else name)
     if target.exists():
-        raise ValueError(f"Directory already exists: {target}")
+        raise ValueError(f"{'File' if is_script else 'Directory'} already exists: {target}")
     return target
 
 
@@ -465,11 +476,19 @@ def run_new(
         cwd = Path.cwd()
     target: Path | None = None
     created_target = False
+    is_script = archetype == "script"
     try:
         validated = validate_name(name)
-        target = resolve_target(validated, at=at, cwd=cwd)
+        if is_script and validate_install_mode(install_mode) == "editable":
+            raise ValueError("--install editable needs a project. A script runs with `uv run --script`.")
+        target = resolve_target(validated, at=at, cwd=cwd, archetype=archetype)
         module_name = validated.replace("-", "_")
-        target.mkdir(parents=True)
+        if is_script:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Exclusive create: it refuses a dangling symlink, which a plain write would follow.
+            target.touch(exist_ok=False)
+        else:
+            target.mkdir(parents=True)
         created_target = True
         scaffold_files(
             target,
@@ -478,12 +497,20 @@ def run_new(
             archetype=archetype,
             python_version=python_version,
         )
-        run_uv_sync(target)
-        run_tool_install(target, mode=install_mode)
+        if not is_script:
+            run_uv_sync(target)
+            run_tool_install(target, mode=install_mode)
+        elif install_mode == "command-only":
+            log.warning("Run the script with:")
+            log.warning("%s", shlex.join(["uv", "run", "--script", str(target)]))
     except (ValueError, RuntimeError, OSError) as exc:
         if created_target and target is not None and not keep_on_failure:
-            shutil.rmtree(target, ignore_errors=True)
+            if is_script:
+                with contextlib.suppress(OSError):
+                    target.unlink()
+            else:
+                shutil.rmtree(target, ignore_errors=True)
         log.error("%s", exc)
         return 1
-    log.info("created %s/", target)
+    log.info("created %s%s", target, "" if is_script else "/")
     return 0

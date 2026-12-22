@@ -1,5 +1,7 @@
 import importlib.util
+import os
 import sys
+import tomllib
 import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -198,7 +200,7 @@ def test_run_tool_install_editable_nonzero_exit(tmp_path: Path) -> None:
 
 
 def test_resolve_target_default(tmp_path: Path) -> None:
-    target = resolve_target("my-project", at=None, cwd=tmp_path)
+    target = resolve_target("my-project", at=None, cwd=tmp_path, archetype="util")
     assert target == tmp_path / "my-project"
 
 
@@ -212,7 +214,7 @@ def test_resolve_target_already_exists(tmp_path: Path) -> None:
     existing = tmp_path / "my-project"
     existing.mkdir()
     with pytest.raises(ValueError, match="already exists"):
-        resolve_target("my-project", at=None, cwd=tmp_path)
+        resolve_target("my-project", at=None, cwd=tmp_path, archetype="util")
 
 
 def test_run_new_returns_1_for_parent_path_that_is_file(tmp_path: Path) -> None:
@@ -230,12 +232,12 @@ def test_run_new_returns_1_for_parent_path_that_is_file(tmp_path: Path) -> None:
 
 
 def test_render_template_substitutes_name() -> None:
-    result = render_template("readme.md.tpl", name="hello-world", module_name="hello_world")
+    result = render_template("readme.md.tpl", archetype="fastapi", name="hello-world", module_name="hello_world")
     assert "hello-world" in result
 
 
 def test_render_template_pyproject_uses_name() -> None:
-    result = render_template("pyproject.toml.tpl", name="hello-world", module_name="hello_world")
+    result = render_template("pyproject.toml.tpl", archetype="fastapi", name="hello-world", module_name="hello_world")
     assert "hello-world" in result
 
 
@@ -292,134 +294,66 @@ def test_generate_jupyter_notebook_python_version_custom() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_scaffold_files_creates_expected_files(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project")
-
-    assert (target / ".python-version").exists()
-    assert (target / ".gitignore").exists()
-    assert (target / "_logging.py").exists()
-    assert (target / "main.py").exists()
-    assert (target / "pyproject.toml").exists()
-    assert (target / "README.md").exists()
-    assert (target / "tests" / "test_main.py").exists()
-    assert (target / "tests" / "__init__.py").exists()
+def _scaffold_script(tmp_path: Path, *, name: str = "my-script", python_version: str | None = None) -> Path:
+    target = tmp_path / f"{name}.py"
+    scaffold_files(target, name=name, module_name=name.replace("-", "_"), python_version=python_version)
+    return target
 
 
-def test_scaffold_files_python_version_content(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project")
-    assert (target / ".python-version").read_text().strip() == DEFAULT_PYTHON_VERSION
+def test_scaffold_files_script_writes_one_executable_file(tmp_path: Path) -> None:
+    target = _scaffold_script(tmp_path)
+
+    assert list(tmp_path.iterdir()) == [target]
+    assert os.access(target, os.X_OK)
+    content = target.read_text()
+    assert content.startswith("#!/usr/bin/env -S uv run --script\n# /// script\n")
+    assert content.endswith("\n")
+
+
+def test_scaffold_files_script_metadata_declares_python_and_dependencies(tmp_path: Path) -> None:
+    content = _scaffold_script(tmp_path, python_version="3.13").read_text()
+    metadata = content.split("# /// script\n")[1].split("# ///\n")[0]
+    parsed = tomllib.loads("".join(line[2:] for line in metadata.splitlines(keepends=True)))
+
+    assert parsed == {"requires-python": ">=3.13", "dependencies": ["click>=8.4.1"]}
+
+
+def test_scaffold_files_script_runs_its_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    module = _load_generated_module(_scaffold_script(tmp_path))
+
+    with pytest.raises(SystemExit) as exc_info:
+        module.cli(["--help"])
+
+    assert exc_info.value.code == 0
+    assert "--log-level" in capsys.readouterr().out
+
+
+def test_scaffold_files_script_cli_calls_main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    module = _load_generated_module(_scaffold_script(tmp_path))
+    calls: list[str] = []
+    monkeypatch.setattr(module, "main", lambda: calls.append("main"))
+
+    module.cli([], standalone_mode=False)
+
+    assert calls == ["main"]
+
+
+def test_scaffold_files_invalid_python_version(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="MAJOR.MINOR"):
+        _scaffold_script(tmp_path, python_version="3.14.1")
 
 
 def test_scaffold_files_gitignore_includes_common_dev_tooling(tmp_path: Path) -> None:
     target = tmp_path / "my-project"
     target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project")
+    scaffold_files(target, name="my-project", module_name="my_project", archetype="fastapi")
     content = (target / ".gitignore").read_text()
 
-    expected_entries = [
-        ".idea/",
-        "*.iml",
-        ".vscode/",
-        ".DS_Store",
-        ".directory",
-        "*.swp",
-        "*.swo",
-        "*~",
-        ".claude/",
-        ".codex/",
-        ".copilot/",
-        ".amp/",
-        ".opencode/",
-        ".venv/",
-        "__pycache__/",
-        "*.pyc",
-        ".pytest_cache/",
-        "htmlcov/",
-        "dist/",
-        "*.egg-info/",
-        ".uv/",
-        ".uvx/",
-        ".ruff_cache/",
-    ]
-
-    for entry in expected_entries:
+    for entry in (".idea/", "*.iml", ".vscode/", ".DS_Store", ".directory", "*.swp", "*.swo", "*~", ".claude/", ".codex/", ".copilot/", ".amp/", ".opencode/"):
         assert entry in content
-
-
-def test_scaffold_files_script_gitignore_excludes_common_secrets(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project")
-
-    _assert_secret_ignores((target / ".gitignore").read_text())
-
-
-def test_scaffold_files_custom_python_version(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project", python_version="3.13")
-    assert (target / ".python-version").read_text().strip() == "3.13"
-    pyproject = (target / "pyproject.toml").read_text()
-    assert ">=3.13" in pyproject
-    assert "py313" in pyproject
-    assert "[project.scripts]" in pyproject
-    assert 'build-backend = "hatchling.build"' in pyproject
-    assert "setuptools" not in pyproject
-
-
-def test_scaffold_files_invalid_python_version(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    with pytest.raises(ValueError, match="MAJOR.MINOR"):
-        scaffold_files(target, name="my-project", module_name="my_project", python_version="3.14.1")
-
-
-def test_scaffold_files_substitutes_name(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project")
-    assert "my-project" in (target / "README.md").read_text()
-
-
-def test_scaffold_files_logging_module_created(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project")
-    content = (target / "_logging.py").read_text()
-    assert "LOG_FORMAT" in content
-    assert "def configure(" in content
-
-
-def test_scaffold_files_main_has_project_name(tmp_path: Path) -> None:
-    target = tmp_path / "cool-tool"
-    target.mkdir()
-    scaffold_files(target, name="cool-tool", module_name="cool_tool")
-    assert 'PROJECT_NAME = "cool-tool"' in (target / "main.py").read_text()
-
-
-def test_scaffold_files_end_with_trailing_newline(tmp_path: Path) -> None:
-    target = tmp_path / "my-project"
-    target.mkdir()
-    scaffold_files(target, name="my-project", module_name="my_project")
-
-    generated_files = [
-        ".python-version",
-        ".gitignore",
-        "_logging.py",
-        "main.py",
-        "pyproject.toml",
-        "README.md",
-        "tests/__init__.py",
-        "tests/test_main.py",
-    ]
-
-    for rel_path in generated_files:
-        content = (target / rel_path).read_text()
-        assert content.endswith("\n"), f"Expected trailing newline in {rel_path}"
+    for entry in (".venv/", "__pycache__/", "*.pyc", ".pytest_cache/", "htmlcov/", "dist/", "*.egg-info/", ".uv/", ".uvx/", ".ruff_cache/"):
+        assert entry in content
+    _assert_secret_ignores(content)
 
 
 def test_scaffold_files_unknown_archetype_raises(tmp_path: Path) -> None:
@@ -478,9 +412,9 @@ def test_run_new_success(tmp_path: Path) -> None:
         patch("nuv.commands.new.subprocess.run") as mock_run,
     ):
         mock_run.return_value = MagicMock(returncode=0)
-        result = run_new("cool-tool", at=str(tmp_path / "cool-tool"), cwd=tmp_path)
+        result = run_new("cool-tool", at=str(tmp_path / "cool-tool"), cwd=tmp_path, archetype="util")
     assert result == 0
-    assert (tmp_path / "cool-tool" / "main.py").exists()
+    assert (tmp_path / "cool-tool" / "src" / "cool_tool" / "main.py").exists()
     mock_run.assert_called_once_with(["uv", "sync"], cwd=tmp_path / "cool-tool", check=False)
 
 
@@ -491,22 +425,75 @@ def test_run_new_invalid_name(tmp_path: Path) -> None:
 
 def test_run_new_existing_dir(tmp_path: Path) -> None:
     (tmp_path / "existing").mkdir()
-    result = run_new("existing", cwd=tmp_path)
+    result = run_new("existing", cwd=tmp_path, archetype="util")
     assert result == 1
 
 
 def test_run_new_uv_not_found(tmp_path: Path) -> None:
     with patch("nuv.commands.new.shutil.which", return_value=None):
-        result = run_new("my-project", cwd=tmp_path)
+        result = run_new("my-project", cwd=tmp_path, archetype="util")
     assert result == 1
     assert not (tmp_path / "my-project").exists()
 
 
 def test_run_new_uv_not_found_keep_on_failure(tmp_path: Path) -> None:
     with patch("nuv.commands.new.shutil.which", return_value=None):
-        result = run_new("my-project", cwd=tmp_path, keep_on_failure=True)
+        result = run_new("my-project", cwd=tmp_path, keep_on_failure=True, archetype="util")
     assert result == 1
     assert (tmp_path / "my-project").exists()
+
+
+def test_run_new_script_writes_file_without_uv(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    with (
+        patch("nuv.commands.new.shutil.which", return_value=None),
+        patch("nuv.commands.new.subprocess.run") as mock_run,
+        caplog.at_level("WARNING", logger="nuv.commands.new"),
+    ):
+        result = run_new("check-orphans", cwd=tmp_path)
+
+    assert result == 0
+    assert (tmp_path / "check-orphans.py").is_file()
+    assert not (tmp_path / "check-orphans").exists()
+    assert "uv run --script" in caplog.text
+    mock_run.assert_not_called()
+
+
+def test_run_new_script_at_creates_parents(tmp_path: Path) -> None:
+    target = tmp_path / "tools" / "check.py"
+
+    assert run_new("check", at=str(target), cwd=tmp_path, install_mode="none") == 0
+    assert target.is_file()
+
+
+def test_run_new_script_keeps_existing_file(tmp_path: Path) -> None:
+    target = tmp_path / "check.py"
+    target.write_text("mine\n")
+
+    assert run_new("check", cwd=tmp_path) == 1
+    assert target.read_text() == "mine\n"
+
+
+def test_run_new_script_refuses_dangling_symlink(tmp_path: Path) -> None:
+    outside = tmp_path / "outside.py"
+    (tmp_path / "check.py").symlink_to(outside)
+
+    assert run_new("check", cwd=tmp_path) == 1
+    assert not outside.exists()
+    assert (tmp_path / "check.py").is_symlink()
+
+
+def test_run_new_script_rejects_editable_install(tmp_path: Path) -> None:
+    assert run_new("check", cwd=tmp_path, install_mode="editable") == 1
+    assert not (tmp_path / "check.py").exists()
+
+
+@pytest.mark.parametrize(("keep_on_failure", "remains"), [(False, False), (True, True)])
+def test_run_new_script_failure_cleanup(tmp_path: Path, keep_on_failure: bool, remains: bool) -> None:
+    with patch("nuv.commands.new.render_template", side_effect=OSError("boom")):
+        result = run_new("check", cwd=tmp_path, keep_on_failure=keep_on_failure)
+
+    assert result == 1
+    assert (tmp_path / "check.py").exists() is remains
 
 
 def test_run_new_missing_template(tmp_path: Path) -> None:
@@ -561,7 +548,7 @@ def test_cli_new_dispatches(tmp_path: Path) -> None:
         patch("nuv.commands.new.subprocess.run") as mock_run,
     ):
         mock_run.return_value = MagicMock(returncode=0)
-        result = cli_main(["new", "test-proj", "--at", str(tmp_path / "test-proj")])
+        result = cli_main(["new", "test-proj", "--at", str(tmp_path / "test-proj"), "--archetype", "util"])
     assert result == 0
     mock_run.assert_called_once_with(["uv", "sync"], cwd=tmp_path / "test-proj", check=False)
 
@@ -573,7 +560,7 @@ def test_cli_new_default_install_logs_command(tmp_path: Path, caplog: pytest.Log
         caplog.at_level("WARNING", logger="nuv.commands.new"),
     ):
         mock_run.return_value = MagicMock(returncode=0)
-        result = cli_main(["new", "test-proj", "--at", str(tmp_path / "test-proj")])
+        result = cli_main(["new", "test-proj", "--at", str(tmp_path / "test-proj"), "--archetype", "util"])
     assert result == 0
     assert "uv tool install --editable" in caplog.text
 
@@ -596,7 +583,7 @@ def test_cli_python_version_passed_through(tmp_path: Path) -> None:
         patch("nuv.commands.new.subprocess.run") as mock_run,
     ):
         mock_run.return_value = MagicMock(returncode=0)
-        result = cli_main(["new", "test-proj", "--at", str(tmp_path / "test-proj"), "--python-version", "3.13"])
+        result = cli_main(["new", "test-proj", "--at", str(tmp_path / "test-proj"), "--python-version", "3.13", "--archetype", "util"])
     assert result == 0
     assert (tmp_path / "test-proj" / ".python-version").read_text().strip() == "3.13"
 
@@ -613,7 +600,7 @@ def test_run_new_install_none_only_sync(tmp_path: Path) -> None:
         patch("nuv.commands.new.subprocess.run") as mock_run,
     ):
         mock_run.return_value = MagicMock(returncode=0)
-        result = run_new("cool-tool", at=str(tmp_path / "cool-tool"), cwd=tmp_path, install_mode="none")
+        result = run_new("cool-tool", at=str(tmp_path / "cool-tool"), cwd=tmp_path, install_mode="none", archetype="util")
     assert result == 0
     mock_run.assert_called_once_with(["uv", "sync"], cwd=tmp_path / "cool-tool", check=False)
 
@@ -625,7 +612,7 @@ def test_cli_install_command_only(tmp_path: Path, caplog: pytest.LogCaptureFixtu
     ):
         mock_run.return_value = MagicMock(returncode=0)
         with caplog.at_level("INFO", logger="nuv.commands.new"):
-            result = cli_main(["--log-level", "INFO", "new", "test-proj", "--at", str(tmp_path / "test-proj"), "--install", "command-only"])
+            result = cli_main(["--log-level", "INFO", "new", "test-proj", "--at", str(tmp_path / "test-proj"), "--install", "command-only", "--archetype", "util"])
     assert result == 0
     mock_run.assert_called_once_with(["uv", "sync"], cwd=tmp_path / "test-proj", check=False)
     assert "uv tool install --editable" in caplog.text
@@ -633,7 +620,7 @@ def test_cli_install_command_only(tmp_path: Path, caplog: pytest.LogCaptureFixtu
 
 def test_cli_new_keep_on_failure_flag(tmp_path: Path) -> None:
     with patch("nuv.commands.new.shutil.which", return_value=None):
-        result = cli_main(["new", "my-project", "--at", str(tmp_path / "my-project"), "--keep-on-failure"])
+        result = cli_main(["new", "my-project", "--at", str(tmp_path / "my-project"), "--keep-on-failure", "--archetype", "util"])
     assert result == 1
     assert (tmp_path / "my-project").exists()
 

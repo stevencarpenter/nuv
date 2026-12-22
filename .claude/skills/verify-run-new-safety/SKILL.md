@@ -34,11 +34,11 @@ Coverage record. The check describes this code at sync commit **`e6b2e65`**.
 
 | Code in `src/nuv/commands/new.py` | What the check depends on |
 | --- | --- |
-| `run_new` (line 452) | The order validate, `resolve_target`, `target.mkdir(parents=True)`, `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install`. The `except (ValueError, RuntimeError, OSError)` clause and its `shutil.rmtree` condition. |
-| `resolve_target` (line 445) | The refusal when the target path exists, for the default path and for `--at`. |
-| `scaffold_files` (line 218) and every `_scaffold_*` function | Every `Path.mkdir` and `Path.write_text` call is one step. |
-| `write_with_trailing_newline` (line 87), `render_template` (line 56) | Every `Path.write_text` and `Path.read_text` call is one step. |
-| `run_uv_sync` (line 414), `run_tool_install` (line 426) | Every `shutil.which` and `subprocess.run` call is one step. |
+| `run_new` (line 463) | The order validate, `resolve_target`, create (`mkdir`, or `touch(exist_ok=False)` for `script`), `created_target = True`, `scaffold_files`, `run_uv_sync`, `run_tool_install` (projects only). The `except (ValueError, RuntimeError, OSError)` clause and its cleanup condition (`shutil.rmtree`, or `unlink` for `script`). |
+| `resolve_target` (line 455) | The refusal when the target path exists, for the default path and for `--at`. |
+| `scaffold_files` (line 220) and every `_scaffold_*` function | Every `Path.mkdir`, `Path.touch`, `Path.write_text`, and `Path.chmod` call is one step. |
+| `write_with_trailing_newline` (line 89), `render_template` (line 58) | Every `Path.write_text` and `Path.read_text` call is one step. |
+| `run_uv_sync` (line 424), `run_tool_install` (line 436) | Every `shutil.which` and `subprocess.run` call is one step. |
 | `ARCHETYPES`, `INSTALL_MODES` | The check enumerates both tuples. A new archetype or mode is included without an edit. |
 
 To see whether the covered code changed since the sync commit:
@@ -168,7 +168,9 @@ filesystem:
   type that `run_new` does not catch (`KeyError`), `uv` missing from `PATH`, a non-zero exit of
   `uv sync` or `uv tool install`, and `KeyboardInterrupt` at a subprocess step.
 
-Atomicity rules. One step is one call of `Path.mkdir`, `Path.write_text`, `Path.read_text`,
+For `script`, the target is the file `demo-app.py`, and `--install editable` must be refused.
+
+Atomicity rules. One step is one call of `Path.mkdir`, `Path.touch`, `Path.chmod`, `Path.write_text`, `Path.read_text`,
 `shutil.which`, or `subprocess.run`. A fault replaces the call, so the call has no effect,
 except for the partial-write fault. `mkdir(parents=True)` shows as several steps because pathlib
 calls `mkdir` once for each missing parent. At most one fault occurs in a run.
