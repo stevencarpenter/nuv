@@ -33,7 +33,7 @@ def validate_name(name: str) -> str:
 
 _TEMPLATES_ROOT = Path(__file__).parent.parent / "templates"
 DEFAULT_PYTHON_VERSION = "3.14"
-DEFAULT_PYTHON_VERSIONS = {"script": "3.14", "spark": "3.13", "fastapi": "3.14", "polars": "3.13", "ds": "3.13", "util": "3.14"}
+DEFAULT_PYTHON_VERSIONS = {"script": "3.14", "spark": "3.13", "fastapi": "3.14", "polars": "3.13", "ds": "3.13", "util": "3.14", "cli": "3.14", "mcp": "3.14", "lib": "3.12"}
 UV_DOCKER_IMAGES = {
     "3.13": "ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca",
     "3.14": "ghcr.io/astral-sh/uv:python3.14-bookworm-slim@sha256:7cf77f594be8042dab6daa9fe326f90962252268b4f120a7f5dccce4d947e6c1",
@@ -215,7 +215,11 @@ def generate_ds_notebook(name: str, *, python_version: str = DEFAULT_PYTHON_VERS
     return _notebook_json(cells, python_version=python_version)
 
 
-ARCHETYPES = ("script", "spark", "fastapi", "polars", "ds", "util")
+ARCHETYPES = ("script", "spark", "fastapi", "polars", "ds", "util", "cli", "mcp", "lib")
+# Project archetypes with no root main.py: their code lives only in the src/ package.
+SRC_ONLY_ARCHETYPES = ("util", "cli", "mcp", "lib")
+# Archetypes that provide no command for `uv tool install`.
+NO_TOOL_ARCHETYPES = ("script", "lib")
 
 
 def scaffold_files(
@@ -225,6 +229,7 @@ def scaffold_files(
     module_name: str,
     archetype: str = "script",
     python_version: str | None = None,
+    db: bool = False,
 ) -> None:
     if archetype not in ARCHETYPES:
         raise ValueError(f"Unknown archetype: {archetype!r}")
@@ -248,8 +253,7 @@ def scaffold_files(
     write_with_trailing_newline(target / ".gitignore", render_template("gitignore.tpl", **template_vars))
     write_with_trailing_newline(target / "pyproject.toml", render_template("pyproject.toml.tpl", **template_vars))
     write_with_trailing_newline(target / "README.md", render_template("readme.md.tpl", **template_vars))
-    if archetype != "util":
-        # util is src-layout only (uv_build): its entry point lives in the package.
+    if archetype not in SRC_ONLY_ARCHETYPES:
         write_with_trailing_newline(target / "main.py", render_template("main.py.tpl", **template_vars))
 
     tests_dir = target / "tests"
@@ -265,8 +269,16 @@ def scaffold_files(
             _scaffold_ds(target, template_vars=template_vars, name=name, module_name=module_name)
         case "util":
             _scaffold_util(target, template_vars=template_vars, module_name=module_name)
+        case "cli":
+            _scaffold_cli(target, template_vars=template_vars, module_name=module_name)
+        case "mcp":
+            _scaffold_mcp(target, template_vars=template_vars, module_name=module_name)
+        case "lib":
+            _scaffold_lib(target, template_vars=template_vars, module_name=module_name)
         case _:  # fastapi — validated by ARCHETYPES above
             _scaffold_fastapi(target, template_vars=template_vars, module_name=module_name)
+            if db:
+                _add_fastapi_db(target, template_vars=template_vars, module_name=module_name)
 
 
 def _scaffold_script(target: Path, *, template_vars: dict[str, str]) -> None:
@@ -339,6 +351,52 @@ def _scaffold_fastapi(
     # Docker
     write_with_trailing_newline(target / "Dockerfile", render_template("dockerfile.tpl", **template_vars))
     write_with_trailing_newline(target / ".dockerignore", render_template("dockerignore.tpl", **template_vars))
+
+
+def _insert_after(path: Path, anchor: str, addition: str) -> None:
+    """Add text after the one occurrence of `anchor` in a file that was already rendered."""
+    content = path.read_text(encoding="utf-8")
+    if content.count(anchor) != 1:
+        raise RuntimeError(f"Template anchor not found exactly once in {path.name}: {anchor!r}")
+    path.write_text(content.replace(anchor, anchor + addition), encoding="utf-8")
+
+
+def _add_fastapi_db(target: Path, *, template_vars: dict[str, str], module_name: str) -> None:
+    """Add SQLAlchemy and Alembic to a scaffolded fastapi project (`--db`)."""
+
+    def render(tpl_name: str) -> str:
+        return render_template(f"db/{tpl_name}", **template_vars)
+
+    pkg_dir = target / "src" / module_name
+    for rel_path, tpl_name in (
+        ("config.py", "config.py.tpl"),
+        ("app.py", "app.py.tpl"),
+        ("db.py", "db.py.tpl"),
+        ("models.py", "models.py.tpl"),
+        ("routes/__init__.py", "routes_init.py.tpl"),
+        ("routes/items.py", "items.py.tpl"),
+    ):
+        write_with_trailing_newline(pkg_dir / rel_path, render(tpl_name))
+
+    versions = target / "migrations" / "versions"
+    versions.mkdir(parents=True)
+    write_with_trailing_newline(target / "alembic.ini", render("alembic.ini.tpl"))
+    write_with_trailing_newline(target / "migrations" / "env.py", render("env.py.tpl"))
+    write_with_trailing_newline(target / "migrations" / "script.py.mako", render("script.py.mako.tpl"))
+    write_with_trailing_newline(versions / "0001_create_items.py", render("create_items.py.tpl"))
+    write_with_trailing_newline(target / "tests" / "test_items.py", render("test_items.py.tpl"))
+
+    dependencies = ("aiosqlite>=0.22.1", "alembic>=1.20.1", "asyncpg>=0.32.0", "sqlalchemy[asyncio]>=2.1.10")
+    _insert_after(target / "pyproject.toml", "dependencies = [\n", "".join(f'    "{dependency}",\n' for dependency in dependencies))
+    _insert_after(
+        target / "Dockerfile",
+        "COPY --from=builder /app/src /app/src\n",
+        "COPY --from=builder /app/alembic.ini /app/alembic.ini\nCOPY --from=builder /app/migrations /app/migrations\n",
+    )
+    readme = target / "README.md"
+    write_with_trailing_newline(readme, readme.read_text(encoding="utf-8") + render("readme.md.tpl"))
+    gitignore = target / ".gitignore"
+    write_with_trailing_newline(gitignore, gitignore.read_text(encoding="utf-8") + "*.db\n")
 
 
 def _scaffold_polars(
@@ -422,6 +480,44 @@ def _scaffold_util(
     write_with_trailing_newline(target / "CLAUDE.md", render_template("claude.md.tpl", **template_vars))
 
 
+def _scaffold_package(target: Path, *, template_vars: dict[str, str], module_name: str, files: dict[str, str]) -> None:
+    """Write templates into src/<module_name>/. `files` maps a path in the package to its template."""
+    pkg_dir = target / "src" / module_name
+    pkg_dir.mkdir(parents=True)
+    for rel_path, tpl_name in files.items():
+        path = pkg_dir / rel_path
+        if path.parent != pkg_dir:
+            path.parent.mkdir(exist_ok=True)
+        write_with_trailing_newline(path, render_template(tpl_name, **template_vars))
+
+
+def _scaffold_cli(target: Path, *, template_vars: dict[str, str], module_name: str) -> None:
+    files = {
+        "__init__.py": "init.py.tpl",
+        "_logging.py": "_logging.py.tpl",
+        "cli.py": "cli.py.tpl",
+        "commands/__init__.py": "commands_init.py.tpl",
+        "commands/greet.py": "greet.py.tpl",
+    }
+    _scaffold_package(target, template_vars=template_vars, module_name=module_name, files=files)
+    write_with_trailing_newline(target / "tests" / "test_cli.py", render_template("test_cli.py.tpl", **template_vars))
+
+
+def _scaffold_mcp(target: Path, *, template_vars: dict[str, str], module_name: str) -> None:
+    files = {"__init__.py": "init.py.tpl", "server.py": "server.py.tpl"}
+    _scaffold_package(target, template_vars=template_vars, module_name=module_name, files=files)
+    write_with_trailing_newline(target / "tests" / "test_server.py", render_template("test_server.py.tpl", **template_vars))
+
+
+def _scaffold_lib(target: Path, *, template_vars: dict[str, str], module_name: str) -> None:
+    files = {"__init__.py": "init.py.tpl", "core.py": "core.py.tpl", "py.typed": "py.typed.tpl"}
+    _scaffold_package(target, template_vars=template_vars, module_name=module_name, files=files)
+    write_with_trailing_newline(target / "tests" / "test_core.py", render_template("test_core.py.tpl", **template_vars))
+    workflows = target / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    write_with_trailing_newline(workflows / "publish.yml", render_template("publish.yml.tpl", **template_vars))
+
+
 def run_uv_sync(target: Path) -> None:
     if shutil.which("uv") is None:
         raise RuntimeError("uv not found in PATH. Install uv: https://docs.astral.sh/uv/")
@@ -487,6 +583,7 @@ def run_new(
     python_version: str | None = None,
     install_mode: str = "command-only",
     keep_on_failure: bool = False,
+    db: bool = False,
 ) -> int:
     if python_version is None:
         python_version = DEFAULT_PYTHON_VERSIONS.get(archetype, DEFAULT_PYTHON_VERSION)
@@ -497,8 +594,10 @@ def run_new(
     is_script = archetype == "script"
     try:
         validated = validate_name(name)
-        if is_script and validate_install_mode(install_mode) == "editable":
-            raise ValueError("--install editable needs a project. A script runs with `uv run --script`.")
+        if db and archetype != "fastapi":
+            raise ValueError("--db is only for the fastapi archetype.")
+        if archetype in NO_TOOL_ARCHETYPES and validate_install_mode(install_mode) == "editable":
+            raise ValueError(f"--install editable needs a command to install. The {archetype} archetype has none.")
         target = resolve_target(validated, at=at, cwd=cwd, archetype=archetype)
         module_name = validated.replace("-", "_")
         if is_script:
@@ -515,13 +614,19 @@ def run_new(
             module_name=module_name,
             archetype=archetype,
             python_version=python_version,
+            db=db,
         )
         if not is_script:
             run_uv_sync(target)
+        if archetype not in NO_TOOL_ARCHETYPES:
             run_tool_install(target, mode=install_mode)
-        elif install_mode == "command-only":
-            log.warning("Run the script with:")
-            log.warning("%s", shlex.join(["uv", "run", "--script", str(target)]))
+        elif validate_install_mode(install_mode) == "command-only":
+            if is_script:
+                log.warning("Run the script with:")
+                log.warning("%s", shlex.join(["uv", "run", "--script", str(target)]))
+            else:
+                log.warning("Add the library to another project with:")
+                log.warning("%s", shlex.join(["uv", "add", "--editable", str(target)]))
     except (ValueError, RuntimeError, OSError) as exc:
         if created_target and target is not None and not keep_on_failure:
             if is_script:

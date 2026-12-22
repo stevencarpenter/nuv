@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import re
 import sys
 import tomllib
 import types
@@ -1661,3 +1662,111 @@ def test_cli_new_util_archetype(tmp_path: Path) -> None:
     assert result == 0
     assert (tmp_path / "my-util" / "AGENTS.md").exists()
     assert (tmp_path / "my-util" / ".python-version").read_text().strip() == "3.14"
+
+
+# ---------------------------------------------------------------------------
+# cli, mcp, lib archetypes and fastapi --db
+# ---------------------------------------------------------------------------
+
+
+def _scaffold(tmp_path: Path, archetype: str, *, db: bool = False) -> Path:
+    target = tmp_path / "demo-app"
+    target.mkdir()
+    scaffold_files(target, name="demo-app", module_name="demo_app", archetype=archetype, db=db)
+    return target
+
+
+@pytest.mark.parametrize(
+    ("archetype", "expected"),
+    [
+        ("cli", ["src/demo_app/cli.py", "src/demo_app/_logging.py", "src/demo_app/commands/greet.py", "tests/test_cli.py"]),
+        ("mcp", ["src/demo_app/server.py", "tests/test_server.py"]),
+        ("lib", ["src/demo_app/core.py", "src/demo_app/py.typed", "tests/test_core.py", ".github/workflows/publish.yml"]),
+    ],
+)
+def test_scaffold_files_src_archetypes(tmp_path: Path, archetype: str, expected: list[str]) -> None:
+    target = _scaffold(tmp_path, archetype)
+
+    for rel_path in [*expected, "src/demo_app/__init__.py", "tests/__init__.py"]:
+        assert (target / rel_path).is_file(), rel_path
+    assert not (target / "main.py").exists()
+    pyproject = tomllib.loads((target / "pyproject.toml").read_text())
+    assert pyproject["build-system"]["build-backend"] == "uv_build"
+    assert ("scripts" in pyproject["project"]) is (archetype != "lib")
+    for path in target.rglob("*.py"):
+        compile(path.read_text(), str(path), "exec")
+
+
+def test_scaffold_files_fastapi_db(tmp_path: Path) -> None:
+    target = _scaffold(tmp_path, "fastapi", db=True)
+
+    dependencies = tomllib.loads((target / "pyproject.toml").read_text())["project"]["dependencies"]
+    assert {dep.split(">=")[0] for dep in dependencies} >= {"sqlalchemy[asyncio]", "alembic", "aiosqlite", "asyncpg"}
+    for rel_path in ["alembic.ini", "migrations/env.py", "migrations/versions/0001_create_items.py", "src/demo_app/routes/items.py", "tests/test_items.py"]:
+        assert (target / rel_path).is_file(), rel_path
+    assert "/app/migrations" in (target / "Dockerfile").read_text()
+    assert "*.db\n" in (target / ".gitignore").read_text()
+    assert "${up_revision}" in (target / "migrations" / "script.py.mako").read_text()
+    for path in target.rglob("*.py"):
+        compile(path.read_text(), str(path), "exec")
+
+
+def test_scaffold_files_fastapi_without_db_has_no_database(tmp_path: Path) -> None:
+    target = _scaffold(tmp_path, "fastapi")
+
+    assert not (target / "alembic.ini").exists()
+    assert "sqlalchemy" not in (target / "pyproject.toml").read_text()
+
+
+def test_db_template_anchor_must_match_once(tmp_path: Path) -> None:
+    with patch("nuv.commands.new.render_template", return_value="no anchors here"):
+        result = run_new("demo-app", cwd=tmp_path, archetype="fastapi", db=True)
+
+    assert result == 1
+    assert not (tmp_path / "demo-app").exists()
+
+
+def test_run_new_rejects_db_for_other_archetypes(tmp_path: Path) -> None:
+    assert run_new("demo-app", cwd=tmp_path, archetype="cli", db=True) == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_cli_db_flag_passed_through(tmp_path: Path) -> None:
+    with (
+        patch("nuv.commands.new.shutil.which", return_value="/usr/bin/uv"),
+        patch("nuv.commands.new.subprocess.run", return_value=MagicMock(returncode=0)),
+    ):
+        result = cli_main(["new", "demo-app", "--at", str(tmp_path / "demo-app"), "--archetype", "fastapi", "--db"])
+
+    assert result == 0
+    assert (tmp_path / "demo-app" / "alembic.ini").is_file()
+
+
+def test_run_new_lib_runs_sync_but_no_tool_install(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    with (
+        patch("nuv.commands.new.shutil.which", return_value="/usr/bin/uv"),
+        patch("nuv.commands.new.subprocess.run", return_value=MagicMock(returncode=0)) as mock_run,
+        caplog.at_level("WARNING", logger="nuv.commands.new"),
+    ):
+        result = run_new("demo-app", cwd=tmp_path, archetype="lib")
+
+    assert result == 0
+    mock_run.assert_called_once_with(["uv", "sync"], cwd=tmp_path / "demo-app", check=False)
+    assert "uv add --editable" in caplog.text
+    assert "uv tool install" not in caplog.text
+
+
+def test_run_new_lib_rejects_editable_install(tmp_path: Path) -> None:
+    assert run_new("demo-app", cwd=tmp_path, archetype="lib", install_mode="editable") == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_lib_publish_workflow_pins_actions_and_isolates_the_token(tmp_path: Path) -> None:
+    workflow = (_scaffold(tmp_path, "lib") / ".github" / "workflows" / "publish.yml").read_text()
+
+    actions = re.findall(r"uses: (\S+)", workflow)
+    assert actions
+    assert all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in actions)
+    build, publish = workflow.split("\n  publish:\n")
+    assert "id-token" not in build.split("\njobs:\n")[1]
+    assert "run:" not in publish

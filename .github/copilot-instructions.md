@@ -27,6 +27,7 @@ src/nuv/
     polars/
     ds/
     util/           # uv_build backend, src-only (no root main.py)
+    cli/  mcp/  lib/  # uv_build, src-only; fastapi/db/ holds the --db files
 plugins/nuv/        # Claude Code plugin: skill routing reusable scripts to `nuv new --archetype util`
 .claude-plugin/     # marketplace manifest that publishes plugins/nuv
 tests/

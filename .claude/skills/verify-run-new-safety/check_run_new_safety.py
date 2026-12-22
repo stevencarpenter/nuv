@@ -134,6 +134,7 @@ class Case:
     entry: str  # "default" (cwd/name), "at-absolute", or "at-relative"
     fault_at: int | None = None
     fault: str | None = None
+    db: bool = False  # --db, fastapi only
 
 
 @dataclass
@@ -338,7 +339,7 @@ def run_case(mod: types.ModuleType, case: Case) -> tuple[Steps, tuple[str, objec
         try:
             with instrumented(steps, root):
                 try:
-                    code = mod.run_new(NAME, at=at, cwd=work, archetype=case.archetype, install_mode=case.install, keep_on_failure=case.keep)
+                    code = mod.run_new(NAME, at=at, cwd=work, archetype=case.archetype, install_mode=case.install, keep_on_failure=case.keep, db=case.db)
                     outcome: tuple[str, object] = ("returned", code)
                 except KeyboardInterrupt:
                     if steps.fault != "interrupt" or steps.fired is None:
@@ -412,20 +413,25 @@ def base_cases(mod: types.ModuleType) -> list[Case]:
         for archetype, install, keep in itertools.product(mod.ARCHETYPES, mod.INSTALL_MODES, (False, True))
         for prestate in PRESTATES
         for entry in entries_for(prestate)
+    ] + [
+        Case("fastapi", install, keep, prestate, entry, db=True)
+        for install, keep in itertools.product(mod.INSTALL_MODES, (False, True))
+        for prestate in PRESTATES
+        for entry in entries_for(prestate)
     ]
 
 
 def cases_for(mod: types.ModuleType, base: Case) -> Iterator[tuple[Case, Steps, tuple[str, object], list[Violation]]]:
     """The fault-free run of one configuration, then one run for each (step, fault) of it."""
     steps, outcome, found = run_case(mod, base)
-    refused = base.archetype == "script" and base.install == "editable"  # a script has no project to install
+    refused = base.archetype in mod.NO_TOOL_ARCHETYPES and base.install == "editable"  # nothing to install
     if base.prestate in CREATABLE and outcome != ("returned", 1 if refused else 0):
         found.append(Violation("BASELINE", base, f"a fault-free run did not return 0: {outcome}", [], "", ""))
     yield base, steps, outcome, found
     # The step list of the fault-free run gives the fault positions for this configuration.
     for index, step in enumerate(steps.log, start=1):
         for fault in FAULTS[step.split("(")[0]]:
-            case = Case(base.archetype, base.install, base.keep, base.prestate, base.entry, index, fault)
+            case = Case(base.archetype, base.install, base.keep, base.prestate, base.entry, index, fault, base.db)
             f_steps, f_outcome, f_found = run_case(mod, case)
             if f_steps.fired is None:
                 f_found.append(Violation("BASELINE", case, f"the injected fault at step {index} did not fire", [], "", ""))

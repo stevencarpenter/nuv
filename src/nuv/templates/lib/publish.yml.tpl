@@ -1,0 +1,39 @@
+# Publishes to PyPI when you push a v* tag. It uses trusted publishing, so it needs no token.
+# Before the first release: add this repository, this workflow file, and the "pypi"
+# environment as a trusted publisher at https://pypi.org/manage/account/publishing/
+name: Publish to PyPI
+
+on:
+  push:
+    tags: ["v*"]
+
+# Actions are pinned to commit SHAs, because a tag can move. Dependabot can update the pins.
+# Only the publish job can request the PyPI token. It runs no project code.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --locked
+      - run: uv run --locked pytest
+      - run: uv build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

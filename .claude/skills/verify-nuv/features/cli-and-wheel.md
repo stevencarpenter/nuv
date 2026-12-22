@@ -29,12 +29,12 @@ Preconditions:
 
 - **Bare command.** Run `nv nuv root-bare --expect 1 --`. Stdout starts with `Usage: nuv [OPTIONS] [COMMAND] [ARGS]...` and lists the command `new`.
 - **Group help.** Run `nv nuv root-help -- --help` and `nv nuv root-help-short -- -h`. Both exit `0` with the same stdout as the bare command.
-- **Command help.** Run `nv nuv new-help -- new --help`. Exit code `0`. Stdout lists `--at`, `--archetype [script|spark|fastapi|polars|ds|util]`, `--python-version`, `--install [editable|none|command-only]`, and `--keep-on-failure`, with the defaults `script` and `command-only`.
+- **Command help.** Run `nv nuv new-help -- new --help`. Exit code `0`. Stdout lists `--at`, `--archetype [script|spark|fastapi|polars|ds|util|cli|mcp|lib]`, `--python-version`, `--db`, `--install [editable|none|command-only]`, and `--keep-on-failure`, with the defaults `script` and `command-only`.
 - **Build wheel.** Build into the scratch directory. Run `nv in wheel-build -- uv build --project "$PWD" --wheel --out-dir dist`. Exit code `0` and stderr has `Successfully built dist/nuv-`.
 - **Wheel origin.** Show that `uvx` loads `nuv` from the wheel, not from the checkout. Run `nv in wheel-where -- sh -c 'uvx --from dist/nuv-*.whl python -c "import nuv; print(nuv.__file__)"'`. Stdout is a path in the uv cache that ends with `site-packages/nuv/__init__.py`. It is not under the repo.
 - **Create from wheel.** Run `nv in wheel-new -- sh -c 'uvx --from dist/nuv-*.whl nuv new wheel-tool --archetype util --install none'`. Exit code `0`.
 - **Tree and gate.** Run `nv tree wheel-tree wheel-tool` and `nv in wheel-pytest wheel-tool -- uv run --frozen pytest`. The tree has `AGENTS.md`, `src/wheel_tool/main.py`, and `uv.lock`. Pytest exits `0` with `3 passed`.
-- **Other archetypes from the wheel.** After any packaging change, or a change that adds or moves a template file, repeat the create step from the wheel for `script`, `spark`, `fastapi`, `polars`, and `ds`, with a new project name for each. The `util` check alone does not show that the other archetypes' templates are in the wheel.
+- **Other archetypes from the wheel.** After any packaging change, or a change that adds or moves a template file, repeat the create step from the wheel for `script` (with a `.py` path), `spark`, `fastapi`, `polars`, `ds`, `cli`, `mcp`, and `lib`, with a new project name for each. The `util` check alone does not show that the other archetypes' templates are in the wheel.
 - **Proof.** Report `root-bare.*`, `new-help.out`, `wheel-build.err`, `wheel-where.out`, `wheel-new.*`, `wheel-tree.tree`, and `wheel-pytest.*` from `.artifacts/verify-nuv/<run-id>/`.
 
 ## Gotchas

@@ -41,6 +41,10 @@ nuv new <name> --archetype fastapi          # FastAPI + Granian + Docker
 nuv new <name> --archetype polars           # Polars + DuckDB + Delta Lake for local data work
 nuv new <name> --archetype ds               # Data science: thin core + commented DS/ML/LLM catalog
 nuv new <name> --archetype util             # Lean reusable utility (uv_build, agent-ready) for scripts, migrations, remediations
+nuv new <name> --archetype cli              # packaged CLI with click subcommands
+nuv new <name> --archetype mcp              # MCP server over stdio
+nuv new <name> --archetype lib              # typed library with a PyPI publish workflow
+nuv new <name> --archetype fastapi --db     # FastAPI + SQLAlchemy + Alembic
 nuv new <name> --python-version 3.13        # override default Python version
 nuv new <name> --install none               # print no follow-up command (projects: skip tool install)
 nuv new <name> --install command-only       # log the run or install command (default)
@@ -186,7 +190,9 @@ my-api/
     └── test_health.py
 ```
 
-Default Python version: 3.13 (Delta Lake wheel compatibility).
+Default Python version: 3.14.
+
+`--db` adds async SQLAlchemy, Alembic with a first migration, an example `/items` route, and a test that fails when the models and migrations differ. SQLite is the local default. Set `DATABASE_URL` for Postgres.
 
 ```bash
 uv run pytest          # passing
@@ -319,6 +325,38 @@ uv run marimo edit notebooks/explore_marimo.py # marimo
 ```
 
 The generated `.gitignore` is comprehensive for AI/ML work: datasets, model weights and checkpoints (`*.safetensors`, `*.ckpt`, `*.gguf`, ...), experiment-tracking dirs (`mlruns/`, `wandb/`, `lightning_logs/`), notebook and library caches, and `.env` secrets.
+
+### cli
+
+A packaged command line tool with click subcommands, a `src/` layout, and a coverage gate.
+
+```bash
+nuv new my-cli --archetype cli
+cd my-cli && uv run my-cli greet you
+```
+
+Add one module for each subcommand in `src/my_cli/commands/`, then register it in `cli.py`. Default Python version: 3.14.
+
+### mcp
+
+An MCP server over stdio, built on the official `mcp` SDK, with one typed tool and tests that use the SDK client.
+
+```bash
+nuv new my-server --archetype mcp
+cd my-server && claude mcp add my-server -- uv run --directory "$PWD" my-server
+```
+
+Default Python version: 3.14.
+
+### lib
+
+A typed library with `py.typed`, a public API in `__init__.py`, and a GitHub workflow that publishes to PyPI on a `v*` tag. It has no command, so `--install editable` is rejected and nuv prints the `uv add --editable` command.
+
+```bash
+nuv new my-lib --archetype lib
+```
+
+Default Python version: 3.12, which is also the minimum that the library declares.
 
 ## Claude Code plugin
 

@@ -62,6 +62,14 @@ nv in <id>-ty     <dir> -- uv run --frozen ty check
 - **spark: run.** Run `nv in arch-spark-run spark-demo -- uv run --frozen python main.py --help`. Exit code `0` and stdout shows the options `--env`, `--job`, and `--log-level`.
 - **Proof.** For each archetype that you drove, report the `-create`, `-tree`, gate, and run evidence files from `.artifacts/verify-nuv/<run-id>/`. Name each archetype that you did not drive.
 
+## cli, mcp, lib, and fastapi --db
+
+- **Create.** Run `nv nuv arch-cli -- new cli-demo --archetype cli`, `nv nuv arch-mcp -- new mcp-demo --archetype mcp`, `nv nuv arch-lib -- new lib-demo --archetype lib`, and `nv nuv arch-db -- new db-demo --archetype fastapi --db`. Each exits `0`.
+- **Gates.** In each directory, run `uv run --frozen pytest`, `ruff check .`, `ruff format --check .`, and `ty check` with `nv in <label> <dir> -- uv run --frozen ...`. All exit `0`.
+- **cli: run.** `uv run --frozen cli-demo greet x` prints `hello, x`.
+- **lib: install.** `nv nuv arch-lib-editable --expect 1 -- new other-lib --archetype lib --install editable` creates nothing.
+- **db: migrate.** `uv run --frozen alembic upgrade head` exits `0`.
+
 ## Gotchas
 
 - Known failure at commit `e6b2e65` with ty 0.0.104: `uv run --frozen ty check` in a `fastapi` project exits `1`. It reports `warning[deprecated]` for `@asynccontextmanager` at `src/<module>/app.py:13`. Report it as a failure until the template changes.
